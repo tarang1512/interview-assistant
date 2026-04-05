@@ -414,7 +414,7 @@
   <h1><img src="../icons/icon32.png" alt=""> Settings</h1>
   
   <div class="api-config">
-    <h2>API Configuration</h2>
+    <h2>AI Provider Settings</h2>
     
     <div class="group">
       <label for="provider">AI Provider</label>
@@ -601,6 +601,29 @@
     <button id="saveBtn" disabled>Save Settings</button>
     
     <div id="status" class="status" style="display: none;"></div>
+  </div>
+  
+  <!-- Speech-to-Text Settings -->
+  <div class="api-config" style="margin-top: 24px;">
+    <h2>🎤 Speech-to-Text Settings</h2>
+    <p style="font-size: 13px; color: #888; margin-bottom: 16px;">
+      Use your microphone or tab audio to automatically transcribe interview questions from Teams/Meet calls.
+    </p>
+    
+    <div class="group">
+      <label for="groqApiKey">Groq API Key (for transcription)</label>
+      <input type="password" id="groqApiKey" placeholder="gsk_...">
+      <p class="note">
+        Free tier: <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a>
+        <br>
+        <span style="color: #4ade80">✓ Free tier: 500 requests/day</span>
+      </p>
+    </div>
+    
+    <button id="testGroqBtn" style="margin-top: 12px;">Test Groq Key</button>
+    <button id="saveGroqBtn" style="background: rgba(52, 211, 153, 0.2); border: 1px solid rgba(52, 211, 153, 0.4);">Save Groq Key</button>
+    
+    <div id="groqStatus" class="status" style="display: none; margin-top: 12px;"></div>
   </div>
   
   <!-- Model Recommendations -->

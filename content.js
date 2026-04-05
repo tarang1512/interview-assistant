@@ -504,6 +504,26 @@
       statusEl.textContent = '';
     };
     
+    // Audio capture button
+    const audioBtn = document.createElement('button');
+    audioBtn.id = 'ia-audio-btn';
+    audioBtn.innerHTML = '🎤';
+    audioBtn.title = 'Listen to tab audio (Teams/Meet)';
+    audioBtn.style.cssText = `
+      padding: 12px 16px;
+      background: rgba(52, 211, 153, 0.2);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      border-radius: 12px;
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      transition: all 0.2s;
+    `;
+    audioBtn.onmouseover = () => audioBtn.style.background = 'rgba(52, 211, 153, 0.4)';
+    audioBtn.onmouseout = () => audioBtn.style.background = 'rgba(52, 211, 153, 0.2)';
+    audioBtn.onclick = toggleAudioCapture;
+    
+    footer.appendChild(audioBtn);
     footer.appendChild(submitBtn);
     footer.appendChild(clearBtn);
     overlay.appendChild(footer);
@@ -696,6 +716,166 @@
     }
   }
   
-  // Initialize
+// Audio capture state
+let isCapturing = false;
+let mediaStream = null;
+let mediaRecorder = null;
+let audioChunks = [];
+
+// Toggle audio capture
+async function toggleAudioCapture() {
+  const audioBtn = document.getElementById('ia-audio-btn');
+  
+  if (isCapturing) {
+    // Stop capturing
+    await stopAudioCapture();
+    audioBtn.innerHTML = '🎤';
+    audioBtn.title = 'Listen to tab audio (Teams/Meet)';
+    audioBtn.style.background = 'rgba(52, 211, 153, 0.2)';
+    audioBtn.style.borderColor = 'rgba(52, 211, 153, 0.4)';
+    isCapturing = false;
+  } else {
+    // Start capturing
+    const started = await startAudioCapture();
+    if (started) {
+      audioBtn.innerHTML = '⏹️';
+      audioBtn.title = 'Stop listening and transcribe';
+      audioBtn.style.background = 'rgba(239, 68, 68, 0.3)';
+      audioBtn.style.borderColor = 'rgba(239, 68, 68, 0.6)';
+      isCapturing = true;
+    }
+  }
+}
+
+// Start audio capture from tab
+async function startAudioCapture() {
+  try {
+    statusEl.textContent = 'Requesting audio access...';
+    statusEl.style.color = '#fbbf24';
+    
+    // Use getDisplayMedia to capture tab audio
+    // This prompts user to select a tab/window to share
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: true
+    });
+    
+    // Check if audio track exists
+    const audioTracks = stream.getAudioTracks();
+    if (audioTracks.length === 0) {
+      statusEl.textContent = 'No audio found. Select a tab with audio.';
+      statusEl.style.color = '#ef4444';
+      stream.getTracks().forEach(t => t.stop());
+      return false;
+    }
+    
+    mediaStream = stream;
+    audioChunks = [];
+    
+    // Create MediaRecorder
+    mediaRecorder = new MediaRecorder(stream, {
+      mimeType: 'audio/webm;codecs=opus'
+    });
+    
+    mediaRecorder.ondataavailable = (event) => {
+      if (event.data.size > 0) {
+        audioChunks.push(event.data);
+      }
+    };
+    
+    mediaRecorder.onstop = async () => {
+      // Process recorded audio
+      if (audioChunks.length > 0) {
+        statusEl.textContent = 'Transcribing audio...';
+        statusEl.style.color = '#fbbf24';
+        
+        const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+        const audioBase64 = await blobToBase64(audioBlob);
+        
+        // Get Groq API key from settings
+        const settings = await chrome.storage.local.get(['groqApiKey', 'provider']);
+        const groqKey = settings.groqApiKey;
+        
+        if (!groqKey) {
+          statusEl.textContent = 'Add Groq API key in Settings for transcription';
+          statusEl.style.color = '#ef4444';
+          return;
+        }
+        
+        // Call transcription
+        const result = await chrome.runtime.sendMessage({
+          action: 'transcribeAudio',
+          audioBase64: audioBase64,
+          groqApiKey: groqKey,
+          language: 'en'
+        });
+        
+        if (result.success && result.text) {
+          // Append to question field
+          const currentText = textareaEl.value.trim();
+          if (currentText) {
+            textareaEl.value = currentText + ' ' + result.text;
+          } else {
+            textareaEl.value = result.text;
+          }
+          statusEl.textContent = '✓ Transcribed';
+          statusEl.style.color = '#4ade80';
+        } else {
+          statusEl.textContent = result.error || 'Transcription failed';
+          statusEl.style.color = '#ef4444';
+        }
+      }
+      
+      // Clean up
+      audioChunks = [];
+      stream.getTracks().forEach(t => t.stop());
+    };
+    
+    // Start recording
+    mediaRecorder.start(1000); // Collect data every second
+    statusEl.textContent = '🎤 Listening... Click ⏹️ to transcribe';
+    statusEl.style.color = '#4ade80';
+    
+    // Handle stream end (user stops sharing)
+    stream.getVideoTracks()[0]?.onended = () => {
+      if (isCapturing && mediaRecorder?.state === 'recording') {
+        mediaRecorder.stop();
+      }
+    };
+    
+    return true;
+  } catch (err) {
+    console.error('Audio capture error:', err);
+    statusEl.textContent = 'Audio capture failed: ' + err.message;
+    statusEl.style.color = '#ef4444';
+    return false;
+  }
+}
+
+// Stop audio capture
+async function stopAudioCapture() {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+  }
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => t.stop());
+  }
+}
+
+// Convert blob to base64
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      // Remove data URL prefix to get pure base64
+      const base64 = reader.result.split(',')[1];
+      resolve(base64);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+// Initialize
   checkSubscription();
 })();

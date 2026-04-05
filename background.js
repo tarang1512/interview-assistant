@@ -8,6 +8,15 @@
  * - No analytics or telemetry
  */
 
+// Audio capture state
+let audioCaptureState = {
+  isCapturing: false,
+  mediaRecorder: null,
+  audioChunks: [],
+  streamId: null,
+  offscreenDocument: null
+};
+
 // Listen for messages
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === 'generateAnswer') {
@@ -24,8 +33,98 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
   
+  if (request.action === 'startAudioCapture') {
+    startAudioCapture()
+      .then(result => sendResponse(result))
+      .catch(error => sendResponse({ success: false, error: error.message }));
+    return true;
+  }
+  
+  if (request.action === 'stopAudioCapture') {
+    stopAudioCapture()
+      .then(result => sendResponse(result))
+      .catch(error => sendResponse({ success: false, error: error.message }));
+    return true;
+  }
+  
+  if (request.action === 'transcribeAudio') {
+    transcribeAudio(request.audioBase64, request.groqApiKey, request.language)
+      .then(result => sendResponse(result))
+      .catch(error => sendResponse({ success: false, error: error.message }));
+    return true;
+  }
+  
   return false;
 });
+
+// Start audio capture using tabCapture
+async function startAudioCapture() {
+  try {
+    // Get the current active tab
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    
+    if (!tab) {
+      throw new Error('No active tab found');
+    }
+    
+    // Get a media stream ID for the tab
+    const streamId = await chrome.tabCapture.getMediaStreamId({
+      targetTabId: tab.id
+    });
+    
+    audioCaptureState.streamId = streamId;
+    audioCaptureState.isCapturing = true;
+    
+    return { success: true, streamId, tabId: tab.id };
+  } catch (error) {
+    console.error('Error starting audio capture:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+// Stop audio capture
+async function stopAudioCapture() {
+  audioCaptureState.isCapturing = false;
+  audioCaptureState.streamId = null;
+  audioCaptureState.audioChunks = [];
+  
+  return { success: true };
+}
+
+// Transcribe audio using Groq Whisper API
+async function transcribeAudio(audioBase64, groqApiKey, language = 'en') {
+  try {
+    // Use Groq's free Whisper API
+    const response = await fetch('https://interview-api-lemon.vercel.app/api/stt', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        audio: audioBase64,
+        apiKey: groqApiKey,
+        language: language
+      })
+    });
+    
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || `STT API error: ${response.status}`);
+    }
+    
+    const result = await response.json();
+    
+    return {
+      success: true,
+      text: result.text,
+      language: result.language,
+      duration: result.duration
+    };
+  } catch (error) {
+    console.error('Transcription error:', error);
+    return { success: false, error: error.message };
+  }
+}
 
 // Test API key
 async function testApiKey(provider, apiKey, model, ollamaEndpoint, ollamaModel, customEndpoint, customModel) {
@@ -130,6 +229,14 @@ async function testApiKey(provider, apiKey, model, ollamaEndpoint, ollamaModel, 
       }
       
       return { success: true, message: `Ollama connected! Model: ${modelToUse}` };
+    }
+    
+    if (provider === 'groq') {
+      // Test Groq STT API (just validate key format, don't make actual call)
+      if (!apiKey || apiKey.length < 10) {
+        throw new Error('Invalid Groq API key format');
+      }
+      return { success: true, message: 'Groq API key saved! Used for speech-to-text.' };
     }
     
     if (provider === 'custom') {

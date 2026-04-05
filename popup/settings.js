@@ -20,6 +20,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const saveBtn = document.getElementById('saveBtn');
   const statusDiv = document.getElementById('status');
   const termsCheckbox = document.getElementById('termsCheckbox');
+  
+  // Groq API Key for STT
+  const groqApiKeyInput = document.getElementById('groqApiKey');
+  const testGroqBtn = document.getElementById('testGroqBtn');
+  const saveGroqBtn = document.getElementById('saveGroqBtn');
+  const groqStatusDiv = document.getElementById('groqStatus');
 
   // Privacy Policy Modal
   const privacyModal = document.getElementById('privacyModal');
@@ -55,10 +61,14 @@ document.addEventListener('DOMContentLoaded', () => {
   termsCheckbox.addEventListener('change', validateTerms);
 
   // Check if terms were already accepted
-  chrome.storage.local.get(['termsAccepted'], (result) => {
+  chrome.storage.local.get(['termsAccepted', 'groqApiKey'], (result) => {
     if (result.termsAccepted) {
       termsCheckbox.checked = true;
       validateTerms();
+    }
+    // Load Groq API key for STT
+    if (result.groqApiKey) {
+      groqApiKeyInput.value = result.groqApiKey;
     }
   });
 
@@ -351,5 +361,56 @@ document.addEventListener('DOMContentLoaded', () => {
     statusDiv.textContent = message;
     statusDiv.className = 'status ' + type;
     statusDiv.style.display = 'block';
+  }
+  
+  // Test Groq API Key for STT
+  testGroqBtn.addEventListener('click', async () => {
+    const groqApiKey = groqApiKeyInput.value.trim();
+    
+    if (!groqApiKey) {
+      showGroqStatus('Please enter a Groq API key', 'error');
+      return;
+    }
+    
+    testGroqBtn.disabled = true;
+    testGroqBtn.textContent = 'Testing...';
+    showGroqStatus('', '');
+    
+    try {
+      // Just validate the key format - Groq keys start with 'gsk_'
+      if (!groqApiKey.startsWith('gsk_')) {
+        showGroqStatus('Invalid key format. Groq keys start with gsk_', 'error');
+        testGroqBtn.disabled = false;
+        testGroqBtn.textContent = 'Test Groq Key';
+        return;
+      }
+      
+      showGroqStatus('✓ API key format looks valid!', 'success');
+    } catch (e) {
+      showGroqStatus('✗ Error: ' + e.message, 'error');
+    }
+    
+    testGroqBtn.disabled = false;
+    testGroqBtn.textContent = 'Test Groq Key';
+  });
+  
+  // Save Groq API Key
+  saveGroqBtn.addEventListener('click', () => {
+    const groqApiKey = groqApiKeyInput.value.trim();
+    
+    if (!groqApiKey) {
+      showGroqStatus('Please enter a Groq API key', 'error');
+      return;
+    }
+    
+    chrome.storage.local.set({ groqApiKey }, () => {
+      showGroqStatus('✓ Groq API key saved! Speech-to-text is ready.', 'success');
+    });
+  });
+  
+  function showGroqStatus(message, type) {
+    groqStatusDiv.textContent = message;
+    groqStatusDiv.className = 'status ' + type;
+    groqStatusDiv.style.display = 'block';
   }
 });
