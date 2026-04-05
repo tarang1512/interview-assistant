@@ -58,27 +58,37 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       
+      // Check for restricted URLs
+      if (tab.url.startsWith('file://') || tab.url.includes('chrome.google.com/webstore')) {
+        showError('Cannot run on this page. Try a regular website.');
+        return;
+      }
+      
       // Try to send message to content script (it's already injected via manifest)
       try {
         await chrome.tabs.sendMessage(tab.id, { action: 'toggleOverlay' });
         window.close();
       } catch (e) {
-        // Content script not loaded yet - inject it
-        await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          files: ['content.js']
-        });
-        
-        await new Promise(resolve => setTimeout(resolve, 100));
-        
+        // Content script not loaded - try injecting
         try {
+          await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            files: ['license.js', 'content.js']
+          });
+          
+          // Wait for script to initialize
+          await new Promise(resolve => setTimeout(resolve, 200));
+          
+          // Try again
           await chrome.tabs.sendMessage(tab.id, { action: 'toggleOverlay' });
           window.close();
         } catch (e2) {
-          showError('Please refresh the page and try again');
+          console.error('Injection error:', e2);
+          showError('Could not load on this page. Try refreshing or use a different tab.');
         }
       }
     } catch (error) {
+      console.error('Toggle error:', error);
       showError('Error: ' + error.message);
     }
   }
