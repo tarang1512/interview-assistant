@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Interview Assistant Settings</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      padding: 24px;
+      max-width: 500px;
+      margin: 0 auto;
+      background: #1a1a2e;
+      color: #fff;
+      min-height: 100vh;
+    }
+    h1 { margin-top: 0; font-size: 24px; display: flex; align-items: center; gap: 12px; }
+    h1 img { width: 32px; height: 32px; border-radius: 50%; }
+    h2 { margin-top: 24px; font-size: 18px; color: #a78bfa; margin-bottom: 12px; }
+    
+    .group { margin-bottom: 20px; }
+    
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 500;
+      color: #ccc;
+    }
+    
+    select, input[type="password"], input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      font-size: 14px;
+    }
+    select:focus, input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    select option { background: #1a1a2e; color: #fff; }
+    
+    button {
+      padding: 12px 24px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      border: none;
+      color: white;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+      margin-right: 8px;
+      margin-top: 8px;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    
+    .status {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .status.success {
+      background: rgba(74, 222, 128, 0.2);
+      color: #4ade80;
+      border: 1px solid rgba(74, 222, 128, 0.3);
+    }
+    .status.error {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    
+    .api-config {
+      padding: 16px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 8px;
+    }
+    
+    .model-select, .ollama-config, .custom-endpoint {
+      margin-top: 12px;
+      display: none;
+    }
+    .model-select.visible, .ollama-config.visible, .custom-endpoint.visible {
+      display: block;
+    }
+    
+    .note {
+      font-size: 12px;
+      color: #888;
+      margin-top: 8px;
+    }
+    a { color: #a78bfa; }
+    
+    .model-recommendations {
+      margin-top: 24px;
+      padding: 16px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 8px;
+    }
+    
+    .model-card {
+      padding: 12px;
+      margin-bottom: 12px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 8px;
+      border-left: 3px solid;
+    }
+    
+    .model-card.fastest { border-color: #4ade80; }
+    .model-card.fast { border-color: #22d3ee; }
+    .model-card.balanced { border-color: #a78bfa; }
+    
+    .model-card h4 {
+      margin: 0 0 4px 0;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .model-card .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    
+    .badge.free { background: #22c55e; color: #fff; }
+    .badge.paid { background: #fbbf24; color: #000; }
+    .badge.fastest { background: #4ade80; color: #000; }
+    
+    .model-card p {
+      margin: 4px 0 0 0;
+      font-size: 12px;
+      color: #888;
+    }
+    
+    .api-keys h3 {
+      margin: 0 0 8px 0;
+      font-size: 14px;
+    }
+    .api-keys p {
+      margin: 0 0 16px 0;
+      font-size: 12px;
+      color: #888;
+    }
+
+    .speed-legend {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .speed-legend span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .speed-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .speed-dot.fastest { background: #4ade80; }
+    .speed-dot.fast { background: #22d3ee; }
+    .speed-dot.balanced { background: #a78bfa; }
+    .speed-dot.slow { background: #fbbf24; }
+    
+    /* Terms Section Styles */
+    .terms-section {
+      margin-top: 24px;
+      padding: 20px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    
+    .terms-box {
+      max-height: 200px;
+      overflow-y: auto;
+      background: rgba(0,0,0,0.3);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    
+    .terms-content {
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    
+    .terms-content h3 {
+      margin-top: 0;
+      margin-bottom: 8px;
+      font-size: 16px;
+      color: #a78bfa;
+    }
+    
+    .terms-content h4 {
+      margin-top: 16px;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: #fff;
+    }
+    
+    .terms-content p {
+      margin: 8px 0;
+      color: #ccc;
+    }
+    
+    .terms-content ul {
+      margin: 8px 0;
+      padding-left: 20px;
+      color: #ccc;
+    }
+    
+    .terms-content li {
+      margin-bottom: 4px;
+    }
+    
+    .terms-content a {
+      color: #a78bfa;
+    }
+    
+    .terms-checkbox {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    
+    .checkbox-container {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    
+    .checkbox-container input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      cursor: pointer;
+      accent-color: #a78bfa;
+    }
+    
+    .checkbox-text {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #ccc;
+      flex: 1;
+    }
+    
+    .checkbox-text a {
+      color: #a78bfa;
+      text-decoration: underline;
+    }
+    
+    .checkbox-text strong {
+      color: #fff;
+    }
+    
+    /* Disabled button state */
+    button:disabled {
+      background: rgba(102, 126, 234, 0.3);
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+    
+    button:not(:disabled) {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      opacity: 1;
+    }
+    
+    /* Scrollbar for terms box */
+    .terms-box::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    .terms-box::-webkit-scrollbar-track {
+      background: rgba(255,255,255,0.1);
+      border-radius: 4px;
+    }
+    
+    .terms-box::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.3);
+      border-radius: 4px;
+    }
+    
+    .terms-box::-webkit-scrollbar-thumb:hover {
+      background: rgba(255,255,255,0.5);
+    }
+    
+    /* Privacy Modal Styles */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+    }
+    
+    .modal-content {
+      position: relative;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16162a 100%);
+      margin: 5% auto;
+      padding: 0;
+      border-radius: 16px;
+      width: 90%;
+      max-width: 500px;
+      max-height: 80vh;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      background: rgba(102, 126, 234, 0.1);
+    }
+    
+    .modal-header h2 {
+      margin: 0;
+      font-size: 18px;
+      color: #a78bfa;
+    }
+    
+    .modal-close {
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 28px;
+      cursor: pointer;
+      padding: 0;
+      margin: 0;
+      line-height: 1;
+    }
+    
+    .modal-close:hover {
+      color: #fff;
+    }
+    
+    .modal-body {
+      padding: 20px;
+      max-height: 60vh;
+      overflow-y: auto;
+    }
+    
+    .modal-body h3 {
+      margin-top: 0;
+      color: #fff;
+      font-size: 16px;
+    }
+    
+    .modal-body h4 {
+      margin-top: 16px;
+      margin-bottom: 8px;
+      color: #a78bfa;
+      font-size: 14px;
+    }
+    
+    .modal-body p {
+      margin: 8px 0;
+      color: #ccc;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    
+    .modal-body ul, .modal-body ol {
+      margin: 8px 0;
+      padding-left: 20px;
+      color: #ccc;
+      font-size: 13px;
+    }
+    
+    .modal-body li {
+      margin-bottom: 6px;
+    }
+    
+    .modal-body a {
+      color: #a78bfa;
+    }
+    
+    .modal-body::-webkit-scrollbar {
+      width: 6px;
+    }
+    
+    .modal-body::-webkit-scrollbar-track {
+      background: rgba(255,255,255,0.1);
+      border-radius: 3px;
+    }
+    
+    .modal-body::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.3);
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+  <h1><img src="../icons/icon32.png" alt=""> Settings</h1>
+  
+  <div class="api-config">
+    <h2>API Configuration</h2>
+    
+    <div class="group">
+      <label for="provider">AI Provider</label>
+      <select id="provider">
+        <option value="openrouter">OpenRouter (Free & Paid models)</option>
+        <option value="anthropic">Anthropic Claude (Best quality)</option>
+        <option value="openai">OpenAI GPT-4o Mini</option>
+        <option value="ollama">Ollama (Local or Cloud)</option>
+        <option value="custom">Custom Endpoint (Advanced)</option>
+      </select>
+    </div>
+    
+    <div class="group">
+      <label for="apiKey">API Key</label>
+      <input type="password" id="apiKey" placeholder="Enter your API key...">
+      <p class="note" id="keyNote">Get a free OpenRouter key at <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a></p>
+    </div>
+    
+    <!-- Model Selector for OpenRouter -->
+    <div id="modelSelectGroup" class="model-select">
+      <label for="model">Model</label>
+      <select id="model">
+        <optgroup label="🆓 FREE Models (Verified Working)">
+          <option value="arcee-ai/trinity-mini:free">Trinity Mini (Free) - Fast, 131K context</option>
+          <option value="arcee-ai/trinity-large-preview:free">Trinity Large Preview (Free) - Best quality</option>
+        </optgroup>
+        <optgroup label="💰 PAID (Faster & Better)">
+          <option value="anthropic/claude-3.5-haiku">Claude 3.5 Haiku (Paid) - Fastest</option>
+          <option value="anthropic/claude-3.5-sonnet">Claude 3.5 Sonnet (Paid) - Best Quality</option>
+          <option value="openai/gpt-4o-mini">GPT-4o Mini (Paid) - Fast</option>
+          <option value="openai/gpt-4o">GPT-4o (Paid) - High Quality</option>
+          <option value="google/gemini-flash-1.5">Gemini Flash 1.5 (Paid) - Fast</option>
+          <option value="meta-llama/llama-3.1-70b-instruct">Llama 3.1 70B (Paid) - Good</option>
+        </optgroup>
+      </select>
+      <p class="note">Free models may be slower during peak hours. Paid models are faster.</p>
+    </div>
+    
+    <!-- Ollama Configuration -->
+    <div id="ollamaConfigSection" class="ollama-config">
+      <div class="group">
+        <label for="ollamaEndpoint">Ollama Endpoint</label>
+        <select id="ollamaEndpoint">
+          <option value="https://ollama.com/api">Ollama Cloud (ollama.com)</option>
+          <option value="http://localhost:11434/api">Local Ollama (localhost:11434)</option>
+          <option value="custom">Custom Endpoint...</option>
+        </select>
+        <input type="text" id="ollamaCustomEndpoint" placeholder="https://your-ollama-server/v1" style="display:none; margin-top:8px;">
+      </div>
+      
+      <div class="group">
+        <label for="ollamaModelSelect">Model</label>
+        <select id="ollamaModelSelect" style="margin-bottom:8px;">
+          <option value="">-- Select or type custom below --</option>
+          <optgroup label="&#9889; FASTEST (Recommended)">
+            <option value="ministral-3:3b">Ministral 3:3B - Fastest</option>
+            <option value="gemma3:4b">Gemma 3:4B - Very Fast</option>
+            <option value="gemma3:12b">Gemma 3:12B - Fast</option>
+          </optgroup>
+          <optgroup label="&#9878; BALANCED (Good Quality)">
+            <option value="gemma3:27b">Gemma 3:27B - Balanced</option>
+            <option value="qwen3-coder-next">Qwen 3 Coder - Code focused</option>
+            <option value="devstral-small-2:24b">Devstral Small - Agentic (24B)</option>
+          </optgroup>
+          <optgroup label="&#129504; BEST QUALITY (Slower)">
+            <option value="gpt-oss:120b">GPT-OSS 120B - Large</option>
+            <option value="deepseek-v3.2">DeepSeek V3.2 - Reasoning</option>
+            <option value="glm-5">GLM-5 - High Quality</option>
+            <option value="nemotron-3-super">NVIDIA Nemotron 3 Super (120B MoE)</option>
+            <option value="qwen3.5:397b">Qwen 3.5 397B - Largest</option>
+          </optgroup>
+          <optgroup label="&#128295; SPECIALIZED">
+            <option value="kimi-k2.5">Kimi K2.5 - Multimodal Agent</option>
+            <option value="minimax-m2.7">MiniMax M2.7 - Coding/Agent</option>
+            <option value="qwen3-coder:480b">Qwen 3 Coder 480B - Code</option>
+            <option value="ministral-3:14b">Ministral 3:14B - Edge AI</option>
+          </optgroup>
+        </select>
+        <input type="text" id="ollamaModel" placeholder="Or type custom model name (e.g., llama3.2)">
+        <p class="note">Select from dropdown or type a custom model name.</p>
+      </div>
+      
+      <div class="group">
+        <label for="ollamaApiKey">API Key (for Ollama Cloud)</label>
+        <input type="password" id="ollamaApiKey" placeholder="Leave empty for local Ollama">
+        <p class="note">Required for Ollama Cloud. Not needed for local Ollama.</p>
+      </div>
+    </div>
+    
+    <!-- Custom Endpoint -->
+    <div id="customEndpointSection" class="custom-endpoint">
+      <div class="group">
+        <label for="customEndpoint">API Endpoint URL</label>
+        <input type="text" id="customEndpoint" placeholder="https://your-api.com/v1/chat/completions">
+        <p class="note">Full URL to your API endpoint (must accept OpenAI-format requests)</p>
+      </div>
+      <div class="group">
+        <label for="customModel">Model Name</label>
+        <input type="text" id="customModel" placeholder="gpt-4, claude-3-opus, etc.">
+        <p class="note">Model identifier to send in requests</p>
+      </div>
+    </div>
+    
+    <div class="terms-section">
+      <h2>📜 Terms & Conditions</h2>
+      <div class="terms-box" id="termsBox">
+        <div class="terms-content">
+          <h3>Interview Assistant - Terms of Service</h3>
+          <p><strong>Last Updated:</strong> April 2024</p>
+          
+          <h4>1. Acceptance of Terms</h4>
+          <p>By using Interview Assistant ("the Extension"), you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use the Extension.</p>
+          
+          <h4>2. Description of Service</h4>
+          <p>Interview Assistant is a Chrome extension that helps users prepare for job interviews by generating AI-powered responses to interview questions using the STAR method. The Extension requires users to provide their own API keys for AI services.</p>
+          
+          <h4>3. User Responsibilities</h4>
+          <p>You are responsible for:</p>
+          <ul>
+            <li>Providing your own API keys for AI providers</li>
+            <li>Any costs associated with your chosen AI provider</li>
+            <li>Ensuring your use complies with the AI provider's terms</li>
+            <li>The accuracy and truthfulness of your resume content</li>
+            <li>How you use the AI-generated responses in interviews</li>
+          </ul>
+          
+          <h4>4. Privacy & Data Handling</h4>
+          <p>We take your privacy seriously:</p>
+          <ul>
+            <li><strong>Your API keys</strong> are stored locally and never transmitted to our servers</li>
+            <li><strong>Your resume</strong> is processed locally and never uploaded to our servers</li>
+            <li><strong>Your questions & responses</strong> are sent directly to your chosen AI provider</li>
+            <li>We do NOT collect, store, or sell any personal data</li>
+            <li>We do NOT use analytics or tracking cookies</li>
+          </ul>
+          
+          <h4>5. Subscription & Payments</h4>
+          <p>The Extension offers a 7-day free trial followed by a paid subscription:</p>
+          <ul>
+            <li>Trial period: 7 days from first installation</li>
+            <li>Subscription cost: $5.99/month (USD)</li>
+            <li>Payment processed securely via Stripe</li>
+            <li>Cancel anytime - access continues until end of billing period</li>
+          </ul>
+          
+          <h4>6. Intellectual Property</h4>
+          <p>The Extension code, design, and branding are protected by copyright. You may not reverse engineer, modify, or distribute the Extension without permission.</p>
+          
+          <h4>7. Disclaimer</h4>
+          <p>THE EXTENSION IS PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND. WE ARE NOT RESPONSIBLE FOR:</p>
+          <ul>
+            <li>The quality or accuracy of AI-generated responses</li>
+            <li>Any consequences of using AI responses in interviews</li>
+            <li>Service interruptions from AI providers</li>
+            <li>Any third-party API costs you incur</li>
+          </ul>
+          
+          <h4>8. Limitation of Liability</h4>
+          <p>TO THE MAXIMUM EXTENT PERMITTED BY LAW, WE SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES ARISING FROM YOUR USE OF THE EXTENSION.</p>
+          
+          <h4>9. Termination</h4>
+          <p>We reserve the right to terminate or suspend your access to the Extension at any time, without notice, for conduct that we believe violates these Terms.</p>
+          
+          <h4>10. Changes to Terms</h4>
+          <p>We may update these Terms from time to time. Continued use of the Extension after changes constitutes acceptance of the new Terms.</p>
+          
+          <h4>11. Contact</h4>
+          <p>For questions about these Terms, contact us at: <a href="mailto:support@interviewassistant.app">support@interviewassistant.app</a></p>
+        </div>
+      </div>
+      
+      <div class="terms-checkbox">
+        <label class="checkbox-container">
+          <input type="checkbox" id="termsCheckbox">
+          <span class="checkmark"></span>
+          <span class="checkbox-text">
+            I have read and agree to the <strong>Terms of Service</strong> and <a href="#" id="privacyLink">Privacy Policy</a>. I understand that my API key and resume data are stored locally and never sent to Interview Assistant servers.
+          </span>
+        </label>
+      </div>
+    </div>
+    
+    <button id="testBtn">Test API Key</button>
+    <button id="saveBtn" disabled>Save Settings</button>
+    
+    <div id="status" class="status" style="display: none;"></div>
+  </div>
+  
+  <!-- Model Recommendations -->
+  <div class="model-recommendations">
+    <h2>⚡ Speed & Quality Guide</h2>
+    
+    <div class="speed-legend">
+      <span><div class="speed-dot fastest"></div> Fastest (1-3s)</span>
+      <span><div class="speed-dot fast"></div> Fast (3-5s)</span>
+      <span><div class="speed-dot balanced"></div> Balanced (5-15s)</span>
+      <span><div class="speed-dot slow"></div> Slow (15s+)</span>
+    </div>
+    
+    <div class="model-card fastest">
+      <h4>
+        <span class="badge fastest">FASTEST</span>
+        Anthropic Claude 3.5 Haiku
+        <span class="badge paid">PAID</span>
+      </h4>
+      <p>Best for interview prep - fast, high quality, natural responses. ~1-2 sec.</p>
+    </div>
+    
+    <div class="model-card balanced">
+      <h4>
+        <span class="badge free">FREE</span>
+        Trinity Mini / Trinity Large Preview
+      </h4>
+      <p><strong>Requires:</strong> Enable privacy settings at <a href="https://openrouter.ai/settings/privacy" target="_blank" style="color:#a78bfa">openrouter.ai/settings/privacy</a></p>
+    </div>
+    
+    <div class="model-card fast">
+      <h4>
+        <span class="badge free">FREE</span>
+        Ollama (Local)
+      </h4>
+      <p>Run models locally for free. No API key needed. Download at <a href="https://ollama.ai" target="_blank" style="color:#a78bfa">ollama.ai</a></p>
+    </div>
+    
+    <p style="font-size:12px; color:#666; margin-top:12px;">
+      💡 <strong>Tip:</strong> For best experience, use Claude 3.5 Haiku (Anthropic) or GPT-4o Mini (OpenAI). Both are affordable (~$0.25 per million tokens) and much faster than free tiers.
+    </p>
+  </div>
+  
+  <div class="api-keys">
+    <h2>How to get API keys:</h2>
+    
+    <h3 style="color: #22c55e;">Ollama (Free Local)</h3>
+    <p>
+      1. Download from <a href="https://ollama.ai" target="_blank">ollama.ai</a><br>
+      2. Install and run: <code style="background:rgba(255,255,255,0.1);padding:2px 6px;border-radius:4px;">ollama pull llama3.2</code><br>
+      3. Select "Local Ollama" in settings<br>
+      4. No API key needed!
+    </p>
+    
+    <h3 style="color: #22d3ee;">Ollama Cloud</h3>
+    <p>
+      1. Go to <a href="https://ollama.cloud" target="_blank">ollama.cloud</a><br>
+      2. Create an account<br>
+      3. Get your API key<br>
+      4. Select "Ollama Cloud" in settings
+    </p>
+    
+    <h3 style="color: #a78bfa;">Anthropic Claude (Recommended)</h3>
+    <p>
+      1. Go to <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a><br>
+      2. Create an account<br>
+      3. Get your API key from Settings<br>
+      4. ~$0.25 per million tokens
+    </p>
+    
+    <h3 style="color: #fbbf24;">OpenAI GPT-4o Mini</h3>
+    <p>
+      1. Go to <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com/api-keys</a><br>
+      2. Create a key<br>
+      3. ~$0.15 per million tokens
+    </p>
+    
+    <h3 style="color: #4ade80;">OpenRouter (Free models available)</h3>
+    <p>
+      1. Go to <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a><br>
+      2. Sign up / Log in<br>
+      3. Create a new key<br>
+      4. Enable privacy settings for free models
+    </p>
+  </div>
+  
+  <!-- Privacy Policy Modal -->
+  <div id="privacyModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>🔐 Privacy Policy</h2>
+        <button class="modal-close" id="closePrivacy">×</button>
+      </div>
+      <div class="modal-body">
+        <h3>Your Privacy Matters</h3>
+        <p>At Interview Assistant, we take your privacy seriously. Here's exactly how we handle your data:</p>
+        
+        <h4>📝 Data We Store Locally</h4>
+        <ul>
+          <li><strong>API Keys:</strong> Stored in your browser's local storage</li>
+          <li><strong>Resume Content:</strong> Processed locally, never uploaded</li>
+          <li><strong>Settings:</strong> Your preferences and configuration</li>
+        </ul>
+        
+        <h4>🚫 Data We Never Collect</h4>
+        <ul>
+          <li>We do NOT collect your resume content</li>
+          <li>We do NOT collect your API keys</li>
+          <li>We do NOT track your interview questions</li>
+          <li>We do NOT use cookies or analytics</li>
+          <li>We do NOT sell or share your data</li>
+        </ul>
+        
+        <h4>🔄 Data Flow</h4>
+        <p>When you generate interview answers:</p>
+        <ol>
+          <li>Your question is sent directly to your chosen AI provider</li>
+          <li>Your resume content is included in the request (to personalize answers)</li>
+          <li>The AI provider processes and returns the response</li>
+          <li>The response is displayed in your browser</li>
+        </ol>
+        
+        <h4>⚠️ Third-Party Services</h4>
+        <p>Your data is sent to your chosen AI provider. Please review their privacy policies:</p>
+        
+        <ul>
+          <li><a href="https://openrouter.ai/privacy" target="_blank">OpenRouter Privacy</a></li>
+          <li><a href="https://www.anthropic.com/privacy" target="_blank">Anthropic Privacy</a></li>
+          <li><a href="https://openai.com/privacy" target="_blank">OpenAI Privacy</a></li>
+          <li><a href="https://ollama.com/privacy" target="_blank">Ollama Privacy</a></li>
+        </ul>
+        
+        <h4>💳 Payment Processing</h4>
+        <p>Subscription payments are processed by <a href="https://stripe.com/privacy" target="_blank">Stripe</a>. We do not store your credit card information.</p>
+        
+        <h4>📞 Contact</h4>
+        <p>Questions? Email us at <a href="mailto:support@interviewassistant.app">support@interviewassistant.app</a></p>
+      </div>
+    </div>
+  </div>
+  
+  <script src="settings.js"></script>
+</body>
+</html>

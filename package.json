@@ -1,0 +1,11 @@
+{
+  "name": "Interview Assistant",
+  "version": "1.0.9",
+  "description": "AI-powered interview preparation assistant with resume integration. Get personalized interview answers using STAR method based on your actual experience.",
+  "author": "Your Name",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

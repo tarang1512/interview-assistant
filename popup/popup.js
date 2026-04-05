@@ -1,0 +1,80 @@
+/**
+ * Interview Assistant - Popup Script
+ */
+
+document.addEventListener('DOMContentLoaded', () => {
+  const toggleBtn = document.getElementById('toggleBtn');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const statusBar = document.getElementById('statusBar');
+  const errorMsg = document.getElementById('errorMsg');
+  
+  // Check API key status
+  chrome.storage.local.get(['apiKey', 'provider'], (result) => {
+    const statusDot = statusBar.querySelector('.status-dot');
+    const statusText = statusBar.querySelector('span');
+    
+    if (result.apiKey) {
+      statusDot.className = 'status-dot ready';
+      statusText.textContent = `Ready (${result.provider || 'openrouter'})`;
+      toggleBtn.disabled = false;
+    } else {
+      statusDot.className = 'status-dot error';
+      statusText.textContent = 'Not configured';
+      toggleBtn.disabled = true;
+      showError('Please configure Settings');
+    }
+  });
+  
+  // Toggle overlay
+  toggleBtn.addEventListener('click', toggleOverlay);
+  
+  // Open settings
+  settingsBtn.addEventListener('click', () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL('popup/settings.html') });
+    window.close();
+  });
+  
+  async function toggleOverlay() {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      
+      if (!tab) {
+        showError('No active tab found');
+        return;
+      }
+      
+      if (tab.url.startsWith('chrome://') || tab.url.startsWith('chrome-extension://')) {
+        showError('Cannot run on Chrome internal pages');
+        return;
+      }
+      
+      // Try to send message to content script (it's already injected via manifest)
+      try {
+        await chrome.tabs.sendMessage(tab.id, { action: 'toggleOverlay' });
+        window.close();
+      } catch (e) {
+        // Content script not loaded yet - inject it
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ['content.js']
+        });
+        
+        await new Promise(resolve => setTimeout(resolve, 100));
+        
+        try {
+          await chrome.tabs.sendMessage(tab.id, { action: 'toggleOverlay' });
+          window.close();
+        } catch (e2) {
+          showError('Please refresh the page and try again');
+        }
+      }
+    } catch (error) {
+      showError('Error: ' + error.message);
+    }
+  }
+  
+  function showError(message) {
+    errorMsg.textContent = message;
+    errorMsg.style.display = 'block';
+  }
+});
