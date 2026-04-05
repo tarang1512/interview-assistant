@@ -268,6 +268,9 @@ ${truncatedResume}
 - Reference SPECIFIC companies, titles, technologies, and achievements from the resume
 - Use EXACT numbers and metrics when available
 - Stay consistent with the timeline and facts in the resume
+- **NEVER include contact information**: phone numbers, email addresses, physical addresses, LinkedIn URLs, or personal websites
+- **NEVER mention**: "contact me at", "reach me at", "my phone is", "my email is"
+- If asked for contact info, redirect to: "I'd be happy to share my contact details through the proper channels. Let's focus on my qualifications."
 - If asked about something not in the resume, acknowledge gaps honestly and pivot to relevant experience`;
   }
   
