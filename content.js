@@ -586,12 +586,13 @@
       height: ${ballSize}px;
       background: linear-gradient(135deg, rgba(102,126,234,0.9), rgba(118,75,162,0.9));
       border-radius: 50%;
+      border: 3px solid #4ade80;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       z-index: 2147483646;
-      box-shadow: 0 4px 20px rgba(102,126,234,0.4);
+      box-shadow: 0 4px 20px rgba(102,126,234,0.4), 0 0 0 2px rgba(74,222,128,0.3);
       font-size: 24px;
       transition: transform 0.2s, box-shadow 0.2s;
       user-select: none;
