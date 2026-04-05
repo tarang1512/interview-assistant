@@ -188,9 +188,10 @@
     // Minimize button saves position and creates ball
     minBtn.onclick = () => {
       const rect = overlay.getBoundingClientRect();
+      // Use getBoundingClientRect for accurate position
       const savedPosition = {
-        x: parseInt(overlay.style.left) || (window.innerWidth / 2 - rect.width / 2),
-        y: parseInt(overlay.style.top) || (window.innerHeight / 2 - rect.height / 2)
+        x: rect.left,
+        y: rect.top
       };
       overlay.remove();
       createMinimizedBall(savedPosition);
@@ -564,8 +565,19 @@
     const defaultX = window.innerWidth - ballSize - 20;
     const defaultY = window.innerHeight - ballSize - 20;
     
-    let startX = position ? position.x : defaultX;
-    let startY = position ? position.y : defaultY;
+    // If position provided, center the ball where the overlay's center was
+    let startX, startY;
+    if (position) {
+      // Position is the overlay's top-left, so add half the overlay size to get center
+      // Then subtract half the ball size to center the ball
+      const overlayWidth = 420;
+      const overlayHeight = 580;
+      startX = position.x + (overlayWidth / 2) - (ballSize / 2);
+      startY = position.y + (overlayHeight / 2) - (ballSize / 2);
+    } else {
+      startX = defaultX;
+      startY = defaultY;
+    }
     
     // Constrain to viewport
     startX = Math.max(0, Math.min(startX, window.innerWidth - ballSize));
