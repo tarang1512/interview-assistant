@@ -755,27 +755,67 @@ async function startAudioCapture() {
     
     // Use getDisplayMedia to capture tab audio
     // This prompts user to select a tab/window to share
-    const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: true,
-      audio: true
-    });
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: true
+      });
+    } catch (permErr) {
+      console.error('getDisplayMedia error:', permErr);
+      statusEl.textContent = 'Screen share cancelled or blocked';
+      statusEl.style.color = '#ef4444';
+      return false;
+    }
     
     // Check if audio track exists
     const audioTracks = stream.getAudioTracks();
     if (audioTracks.length === 0) {
-      statusEl.textContent = 'No audio found. Select a tab with audio.';
+      statusEl.textContent = 'No audio track. When sharing, check "Share audio" in the dialog.';
       statusEl.style.color = '#ef4444';
       stream.getTracks().forEach(t => t.stop());
       return false;
     }
     
+    console.log('Audio tracks found:', audioTracks.length, audioTracks.map(t => t.label));
+    
     mediaStream = stream;
     audioChunks = [];
     
+    // Determine best supported MIME type for MediaRecorder
+    const mimeTypes = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4',
+      'audio/ogg'
+    ];
+    let selectedMime = '';
+    for (const mime of mimeTypes) {
+      if (MediaRecorder.isTypeSupported(mime)) {
+        selectedMime = mime;
+        break;
+      }
+    }
+    
+    if (!selectedMime) {
+      statusEl.textContent = 'Audio recording not supported in this browser';
+      statusEl.style.color = '#ef4444';
+      stream.getTracks().forEach(t => t.stop());
+      return false;
+    }
+    
     // Create MediaRecorder
-    mediaRecorder = new MediaRecorder(stream, {
-      mimeType: 'audio/webm;codecs=opus'
-    });
+    try {
+      mediaRecorder = new MediaRecorder(stream, {
+        mimeType: selectedMime
+      });
+    } catch (recErr) {
+      console.error('MediaRecorder error:', recErr);
+      statusEl.textContent = 'Could not create audio recorder: ' + recErr.message;
+      statusEl.style.color = '#ef4444';
+      stream.getTracks().forEach(t => t.stop());
+      return false;
+    }
     
     mediaRecorder.ondataavailable = (event) => {
       if (event.data.size > 0) {
@@ -789,7 +829,7 @@ async function startAudioCapture() {
         statusEl.textContent = 'Transcribing audio...';
         statusEl.style.color = '#fbbf24';
         
-        const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+        const audioBlob = new Blob(audioChunks, { type: selectedMime || 'audio/webm' });
         const audioBase64 = await blobToBase64(audioBlob);
         
         // Get Groq API key from settings
@@ -832,7 +872,16 @@ async function startAudioCapture() {
     };
     
     // Start recording
-    mediaRecorder.start(1000); // Collect data every second
+    try {
+      mediaRecorder.start(1000); // Collect data every second
+    } catch (startErr) {
+      console.error('MediaRecorder.start error:', startErr);
+      statusEl.textContent = 'Could not start recording: ' + startErr.message;
+      statusEl.style.color = '#ef4444';
+      stream.getTracks().forEach(t => t.stop());
+      return false;
+    }
+    
     statusEl.textContent = '🎤 Listening... Click ⏹️ to transcribe';
     statusEl.style.color = '#4ade80';
     
