@@ -185,13 +185,13 @@
       header.style.cursor = 'grab';
     });
     
-    // Minimize button saves position and creates ball
-    minBtn.onclick = () => {
-      const rect = overlay.getBoundingClientRect();
-      // Use getBoundingClientRect for accurate position
+    // Minimize button saves position and creates ball at minimize button location
+    minBtn.onclick = (e) => {
+      // Get the minimize button's position (where user clicked)
+      const btnRect = minBtn.getBoundingClientRect();
       const savedPosition = {
-        x: rect.left,
-        y: rect.top
+        x: btnRect.left + btnRect.width / 2, // center of button
+        y: btnRect.top + btnRect.height / 2
       };
       overlay.remove();
       createMinimizedBall(savedPosition);
@@ -565,15 +565,12 @@
     const defaultX = window.innerWidth - ballSize - 20;
     const defaultY = window.innerHeight - ballSize - 20;
     
-    // If position provided, center the ball where the overlay's center was
+    // Position is the center of where minimize button was
     let startX, startY;
     if (position) {
-      // Position is the overlay's top-left, so add half the overlay size to get center
-      // Then subtract half the ball size to center the ball
-      const overlayWidth = 420;
-      const overlayHeight = 580;
-      startX = position.x + (overlayWidth / 2) - (ballSize / 2);
-      startY = position.y + (overlayHeight / 2) - (ballSize / 2);
+      // Center the ball at the click position
+      startX = position.x - (ballSize / 2);
+      startY = position.y - (ballSize / 2);
     } else {
       startX = defaultX;
       startY = defaultY;
