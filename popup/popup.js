@@ -9,14 +9,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const errorMsg = document.getElementById('errorMsg');
   
   // Check API key status
-  chrome.storage.local.get(['apiKey', 'provider'], (result) => {
+  chrome.storage.local.get(['apiKey', 'provider', 'openrouterKey', 'anthropicKey', 'openaiKey', 'ollamaKey', 'customKey', 'groqApiKey'], (result) => {
     const statusDot = statusBar.querySelector('.status-dot');
     const statusText = statusBar.querySelector('span');
     
-    if (result.apiKey) {
+    // Check if any AI provider key exists
+    const hasAIKey = result.apiKey || result.openrouterKey || result.anthropicKey || result.openaiKey || result.ollamaKey || result.customKey;
+    const hasSTTKey = result.groqApiKey;
+    
+    if (hasAIKey) {
       statusDot.className = 'status-dot ready';
       statusText.textContent = `Ready (${result.provider || 'openrouter'})`;
       toggleBtn.disabled = false;
+    } else if (hasSTTKey) {
+      // Has STT key but no AI key
+      statusDot.className = 'status-dot error';
+      statusText.textContent = 'Needs AI key';
+      toggleBtn.disabled = true;
+      showError('Add an AI provider key (OpenRouter, Anthropic, etc.) in Settings');
     } else {
       statusDot.className = 'status-dot error';
       statusText.textContent = 'Not configured';
