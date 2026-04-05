@@ -837,11 +837,14 @@ async function startAudioCapture() {
     statusEl.style.color = '#4ade80';
     
     // Handle stream end (user stops sharing)
-    stream.getVideoTracks()[0]?.onended = () => {
-      if (isCapturing && mediaRecorder?.state === 'recording') {
-        mediaRecorder.stop();
-      }
-    };
+    const videoTrack = stream.getVideoTracks()[0];
+    if (videoTrack) {
+      videoTrack.onended = () => {
+        if (isCapturing && mediaRecorder && mediaRecorder.state === 'recording') {
+          mediaRecorder.stop();
+        }
+      };
+    }
     
     return true;
   } catch (err) {
