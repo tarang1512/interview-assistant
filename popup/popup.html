@@ -64,6 +64,23 @@
       font-size: 12px;
       margin-top: 8px;
     }
+    .link-btn {
+      display: block;
+      text-align: center;
+      padding: 10px;
+      background: rgba(102,126,234,0.2);
+      border: 1px solid rgba(102,126,234,0.4);
+      border-radius: 8px;
+      color: #a5b4fc;
+      text-decoration: none;
+      font-size: 13px;
+      margin-top: 12px;
+      transition: all 0.2s;
+    }
+    .link-btn:hover {
+      background: rgba(102,126,234,0.3);
+      color: #fff;
+    }
   </style>
 </head>
 <body>
@@ -76,6 +93,8 @@
   
   <button id="toggleBtn" class="btn" disabled>Start Interview Assistant</button>
   <button id="settingsBtn" class="btn secondary">⚙️ Settings</button>
+  
+  <a href="https://out-mu-lemon.vercel.app/" target="_blank" class="link-btn">🌐 Visit Website</a>
   
   <div id="errorMsg" class="error-msg" style="display: none;"></div>
   
