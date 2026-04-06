@@ -396,22 +396,24 @@
   function minimizeOverlay(e) {
     if (!overlay) return;
     
-    // Get the minimize button position
-    const minimizeBtn = e.target.closest('button');
-    const btnRect = minimizeBtn ? minimizeBtn.getBoundingClientRect() : overlay.getBoundingClientRect();
+    // Get overlay position for constrained minimize
+    const overlayRect = overlay.getBoundingClientRect();
     
-    // Save position where minimize was clicked
-    const savedPosition = {
-      x: btnRect.left + btnRect.width / 2,
-      y: btnRect.top + btnRect.height / 2
-    };
+    // Ball appears at overlay position (where it is on screen)
+    const ballSize = 56;
+    let startX = overlayRect.left + (overlayRect.width / 2) - (ballSize / 2);
+    let startY = overlayRect.top + 30; // Near the top of overlay
+    
+    // Constrain to viewport
+    startX = Math.max(0, Math.min(startX, window.innerWidth - ballSize));
+    startY = Math.max(0, Math.min(startY, window.innerHeight - ballSize));
     
     // Remove overlay
     overlay.remove();
     overlay = null;
     
-    // Create ball at saved position
-    createMinimizedBall(savedPosition);
+    // Create ball at constrained position
+    createMinimizedBall({ x: startX + ballSize / 2, y: startY + ballSize / 2 });
   }
   
   function createMinimizedBall(position) {
