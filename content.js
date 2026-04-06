@@ -741,9 +741,11 @@
     window.iaTranscribeInterval = setInterval(async () => {
       if (!isCapturing || audioChunks.length === 0) return;
       
-      // Get chunks recorded so far
+      // Get chunks recorded since last transcription
       const chunksToProcess = [...audioChunks];
-      if (chunksToProcess.length === 0) return;
+      
+      // Clear chunks AFTER copying (don't re-transcribe old audio)
+      audioChunks = [];
       
       // Create blob from chunks
       const mimeType = mediaRecorder?.mimeType || 'audio/webm';
@@ -761,6 +763,9 @@
         
         // Show live indicator in status
         statusEl.innerHTML = `<span style="color: #4ade80; animation: blink 1s infinite;">●</span> Live: "${text.substring(0, 30)}${text.length > 30 ? '...' : ''}"`;
+      } else {
+        // Silence detected - no new text
+        statusEl.innerHTML = '<span style="color: #4ade80; animation: blink 1s infinite;">●</span> Listening...';
       }
     }, 3000);
   }
