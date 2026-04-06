@@ -574,8 +574,7 @@
   let audioChunks = [];
   let transcriptionInterval = null;
   let accumulatedText = '';
-  let savedStream = null; // Reuse stream after first permission
-  let savedAudioTrack = null;
+  let savedAudioTrack = null; // Reuse audio track after first permission
   
   // Toggle audio capture using getDisplayMedia
   async function toggleAudioCapture() {
@@ -606,7 +605,7 @@
   async function startTranscription() {
     try {
       // Check if we need to request permission
-      if (!savedStream) {
+      if (!savedAudioTrack) {
         statusEl.textContent = 'Select a tab to share audio...';
         statusEl.style.color = '#fbbf24';
         
@@ -624,11 +623,18 @@
           return false;
         }
         
-        // Save for reuse
+        // Save for reuse - store the audio track
         savedAudioTrack = audioTracks[0];
         
         // Stop video track (we only need audio)
         stream.getVideoTracks().forEach(t => t.stop());
+      }
+      
+      // Check if the track is still active
+      if (savedAudioTrack.readyState === 'ended') {
+        // Track ended, need to request again
+        savedAudioTrack = null;
+        return startTranscription(); // Retry
       }
       
       // Start recording from saved track
@@ -637,7 +643,6 @@
       
       mediaStream = new MediaStream([savedAudioTrack]);
       audioChunks = [];
-      accumulatedText = '';
       
       // Find best supported MIME type
       const mimeTypes = [
@@ -668,8 +673,9 @@
       }
       
       mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
+        if (event.data && event.data.size > 0) {
           audioChunks.push(event.data);
+          console.log('[Audio] Chunk received:', event.data.size, 'bytes');
         }
       };
       
@@ -677,13 +683,13 @@
         console.error('MediaRecorder error:', event);
       };
       
-      // Start recording
+      // Start recording - use smaller timeslice for more frequent transcription
       mediaRecorder.start(5000);
       
-      // Start live transcription
+      // Start live transcription interval
       startLiveTranscription();
       
-      // Show blinking indicator
+      // Show indicator
       statusEl.innerHTML = '<span style="color: #4ade80;">●</span> Transcribing...';
       statusEl.style.color = '#4ade80';
       
@@ -735,27 +741,42 @@
     // Store for transcription
     window.iaGroqKey = settings.groqApiKey;
     
-    // Set up periodic transcription every 5 seconds
+    // Set up periodic transcription every 3 seconds
     window.iaTranscribeInterval = setInterval(async () => {
-      if (!isCapturing || audioChunks.length === 0) return;
+      // Check if still recording
+      if (!mediaRecorder || mediaRecorder.state !== 'recording') {
+        console.log('[Transcribe] Recorder not active, skipping');
+        return;
+      }
+      
+      if (audioChunks.length === 0) {
+        console.log('[Transcribe] No chunks yet, skipping');
+        return;
+      }
+      
+      console.log('[Transcribe] Processing', audioChunks.length, 'chunks');
       
       // Get chunks recorded since last transcription
       const chunksToProcess = [...audioChunks];
       
+      // Clear chunks (we're processing them now)
+      audioChunks = [];
+      
       // Create blob from chunks
-      const mimeType = mediaRecorder?.mimeType || 'audio/webm';
+      const mimeType = mediaRecorder.mimeType || 'audio/webm';
       const audioBlob = new Blob(chunksToProcess, { type: mimeType });
+      
+      console.log('[Transcribe] Blob size:', audioBlob.size, 'bytes');
       
       // Only process if we have meaningful audio (at least 5KB)
       if (audioBlob.size < 5000) {
-        statusEl.innerHTML = '<span style="color: #4ade80; animation: blink 1s infinite;">●</span> Listening...';
+        console.log('[Transcribe] Blob too small, skipping');
+        statusEl.innerHTML = '<span style="color: #4ade80;">●</span> Listening...';
         return;
       }
       
-      // Clear chunks AFTER size check (we're processing them now)
-      audioChunks = [];
-      
       // Transcribe
+      statusEl.innerHTML = '<span style="color: #fbbf24;">●</span> Transcribing...';
       const text = await transcribeChunk(audioBlob);
       
       if (text && text.length > 0) {
@@ -766,12 +787,14 @@
         textareaEl.value = accumulatedText;
         
         // Show live indicator in status
-        statusEl.innerHTML = `<span style="color: #4ade80; animation: blink 1s infinite;">●</span> Live: "${text.substring(0, 30)}${text.length > 30 ? '...' : ''}"`;
+        statusEl.innerHTML = `<span style="color: #4ade80;">●</span> "${text.substring(0, 30)}${text.length > 30 ? '...' : ''}"`;
+        console.log('[Transcribe] Added:', text.substring(0, 50));
       } else {
         // Silence detected - no new text
-        statusEl.innerHTML = '<span style="color: #4ade80; animation: blink 1s infinite;">●</span> Listening...';
+        statusEl.innerHTML = '<span style="color: #4ade80;">●</span> Listening...';
+        console.log('[Transcribe] No text returned');
       }
-    }, 3000);
+    }, 5000);
   }
   
   // Transcribe audio chunk
