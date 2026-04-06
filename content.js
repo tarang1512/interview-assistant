@@ -299,7 +299,9 @@
       border: 1px solid rgba(139, 92, 246, 0.3);
       border-radius: 8px;
       color: white;
-      font-size: 14px;
+      font-size: 15px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.6;
       resize: vertical;
       box-sizing: border-box;
     `;
