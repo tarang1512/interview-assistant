@@ -115,7 +115,8 @@
       top: 20px;
       left: 20px;
       width: ${overlayWidth}px;
-      max-height: ${overlayHeight}px;
+      height: ${overlayHeight}px;
+      max-height: 90vh;
       background: rgba(15, 23, 42, 0.95);
       border-radius: 16px;
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
@@ -124,9 +125,8 @@
       color: white;
       overflow: hidden;
       border: 1px solid rgba(139, 92, 246, 0.3);
-      resize: both;
-      min-width: 300px;
-      min-height: 400px;
+      display: flex;
+      flex-direction: column;
     `;
     
     // Dragging functionality
@@ -228,7 +228,12 @@
     
     // Content container
     const content = document.createElement('div');
-    content.style.cssText = 'padding: 16px; overflow-y: auto; max-height: calc(580px - 140px);';
+    content.style.cssText = `
+      padding: 16px;
+      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+    `;
     
     // Status
     statusEl = document.createElement('div');
@@ -319,8 +324,8 @@
       font-size: 15px;
       line-height: 1.6;
       white-space: pre-wrap;
-      min-height: 80px;
-      max-height: 200px;
+      min-height: 60px;
+      max-height: 150px;
       overflow-y: auto;
     `;
     answerEl.textContent = 'Answer will appear here...';
@@ -328,7 +333,15 @@
     
     // Footer with buttons
     const footer = document.createElement('div');
-    footer.style.cssText = 'display: flex; gap: 8px; padding: 16px; border-top: 1px solid rgba(139, 92, 246, 0.2);';
+    footer.style.cssText = `
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid rgba(139, 92, 246, 0.2);
+      flex-shrink: 0;
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: 0 0 16px 16px;
+    `;
     
     submitBtn = document.createElement('button');
     submitBtn.textContent = 'Generate Answer';
