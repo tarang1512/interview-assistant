@@ -38,7 +38,7 @@ async function ensureOffscreenDocument() {
     return true;
   } catch (e) {
     // Document might already exist
-    if (e.message.includes('already exists')) {
+    if (e.message && e.message.includes('already exists')) {
       audioCaptureState.offscreenReady = true;
       return true;
     }
@@ -55,6 +55,19 @@ async function closeOffscreenDocument() {
   } catch (e) {
     // Ignore if doesn't exist
   }
+}
+
+// Send message to offscreen document
+async function sendToOffscreen(message) {
+  // Get the offscreen document's runtime ID
+  const offscreenUrl = chrome.runtime.getURL('offscreen.html');
+  
+  // Use chrome.runtime.sendMessage with the offscreen document URL
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(message, (response) => {
+      resolve(response);
+    });
+  });
 }
 
 // Listen for messages
@@ -94,18 +107,27 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
   
+  // Don't handle startCapture/stopCapture in background - those go to offscreen
+  if (request.action === 'startCapture' || request.action === 'stopCapture') {
+    return false; // Let offscreen document handle it
+  }
+  
   return false;
 });
 
 // Start audio capture using tabCapture
 async function startAudioCapture() {
   try {
+    console.log('[Background] Starting audio capture...');
+    
     // Get the current active tab
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     
     if (!tab) {
       return { success: false, error: 'No active tab found' };
     }
+    
+    console.log('[Background] Target tab:', tab.id, tab.url);
     
     // Store target tab
     audioCaptureState.targetTabId = tab.id;
@@ -114,33 +136,49 @@ async function startAudioCapture() {
     const streamId = await new Promise((resolve, reject) => {
       chrome.tabCapture.getMediaStreamId(
         { targetTabId: tab.id },
-        (id) => id ? resolve(id) : reject(new Error('Failed to get stream ID'))
+        (id) => {
+          if (chrome.runtime.lastError) {
+            reject(new Error(chrome.runtime.lastError.message));
+          } else if (!id) {
+            reject(new Error('Failed to get stream ID'));
+          } else {
+            console.log('[Background] Got streamId:', id.substring(0, 20) + '...');
+            resolve(id);
+          }
+        }
       );
     });
     
     audioCaptureState.streamId = streamId;
     
     // Create offscreen document
+    console.log('[Background] Ensuring offscreen document...');
     const offscreenReady = await ensureOffscreenDocument();
     if (!offscreenReady) {
       return { success: false, error: 'Could not create audio capture context' };
     }
     
+    // Wait a bit for offscreen document to be ready
+    await new Promise(resolve => setTimeout(resolve, 100));
+    
     // Start capture in offscreen document
+    console.log('[Background] Sending startCapture to offscreen...');
     const response = await chrome.runtime.sendMessage({
       action: 'startCapture',
       streamId: streamId
     });
     
-    if (!response.success) {
-      return { success: false, error: response.error || 'Failed to start capture' };
+    console.log('[Background] Offscreen response:', response);
+    
+    if (!response || !response.success) {
+      return { success: false, error: response?.error || 'Failed to start capture in offscreen' };
     }
     
     audioCaptureState.isCapturing = true;
     
     return { success: true, streamId, tabId: tab.id };
   } catch (error) {
-    console.error('Error starting audio capture:', error);
+    console.error('[Background] Error starting audio capture:', error);
     return { success: false, error: error.message };
   }
 }
@@ -148,6 +186,8 @@ async function startAudioCapture() {
 // Stop audio capture
 async function stopAudioCapture() {
   try {
+    console.log('[Background] Stopping audio capture...');
+    
     if (!audioCaptureState.isCapturing) {
       return { success: true, audioBase64: null };
     }
@@ -157,15 +197,17 @@ async function stopAudioCapture() {
       action: 'stopCapture'
     });
     
+    console.log('[Background] Stop response:', response ? 'received' : 'null');
+    
     audioCaptureState.isCapturing = false;
     audioCaptureState.streamId = null;
     
     return {
       success: true,
-      audioBase64: response.audioBase64
+      audioBase64: response?.audioBase64 || null
     };
   } catch (error) {
-    console.error('Error stopping audio capture:', error);
+    console.error('[Background] Error stopping audio capture:', error);
     audioCaptureState.isCapturing = false;
     return { success: false, error: error.message };
   }
