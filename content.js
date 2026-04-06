@@ -673,7 +673,7 @@
       };
       
       // Start recording with timeslice for live transcription
-      mediaRecorder.start(3000); // Emit data every 3 seconds
+      mediaRecorder.start(5000); // Emit data every 5 seconds (larger chunks)
       
       // Start live transcription
       startLiveTranscription();
@@ -737,19 +737,25 @@
     // Store for transcription
     window.iaGroqKey = settings.groqApiKey;
     
-    // Set up periodic transcription every 3 seconds
+    // Set up periodic transcription every 5 seconds
     window.iaTranscribeInterval = setInterval(async () => {
       if (!isCapturing || audioChunks.length === 0) return;
       
       // Get chunks recorded since last transcription
       const chunksToProcess = [...audioChunks];
       
-      // Clear chunks AFTER copying (don't re-transcribe old audio)
-      audioChunks = [];
-      
       // Create blob from chunks
       const mimeType = mediaRecorder?.mimeType || 'audio/webm';
       const audioBlob = new Blob(chunksToProcess, { type: mimeType });
+      
+      // Only process if we have meaningful audio (at least 5KB)
+      if (audioBlob.size < 5000) {
+        statusEl.innerHTML = '<span style="color: #4ade80; animation: blink 1s infinite;">●</span> Listening...';
+        return;
+      }
+      
+      // Clear chunks AFTER size check (we're processing them now)
+      audioChunks = [];
       
       // Transcribe
       const text = await transcribeChunk(audioBlob);

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Interview Assistant",
-  "version": "1.5.11",
+  "version": "1.5.12",
   "description": "AI-powered interview preparation assistant with resume integration. Get personalized interview answers using STAR method based on your actual experience. 7-day free trial, then $5.99/month.",
   "permissions": [
     "activeTab",
