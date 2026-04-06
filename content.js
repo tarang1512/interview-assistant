@@ -402,6 +402,7 @@
     
     // Create small ball at click position
     const ball = document.createElement('div');
+    ball.id = 'interview-assistant-ball';
     ball.style.cssText = `
       position: fixed;
       left: ${rect.left + clickX - 25}px;
@@ -414,20 +415,66 @@
       outline: 2px solid rgba(52, 211, 153, 0.8);
       outline-offset: 2px;
       z-index: 2147483647;
-      cursor: pointer;
+      cursor: grab;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 24px;
       transition: transform 0.2s;
+      user-select: none;
     `;
     ball.textContent = '💼';
-    ball.title = 'Click to restore Interview Assistant';
+    ball.title = 'Drag to move • Click to restore';
     
-    ball.onclick = () => {
-      ball.remove();
-      createOverlay();
-    };
+    // Drag functionality for ball
+    let ballDragging = false;
+    let ballOffsetX = 0;
+    let ballOffsetY = 0;
+    
+    ball.addEventListener('mousedown', (e) => {
+      // Only start drag from the ball itself, not from children
+      ballDragging = true;
+      ballOffsetX = e.clientX - ball.offsetLeft;
+      ballOffsetY = e.clientY - ball.offsetTop;
+      ball.style.cursor = 'grabbing';
+      e.preventDefault(); // Prevent text selection
+    });
+    
+    document.addEventListener('mousemove', (e) => {
+      if (!ballDragging || !ball.parentNode) return;
+      
+      const newLeft = e.clientX - ballOffsetX;
+      const newTop = e.clientY - ballOffsetY;
+      
+      // Keep within viewport
+      const maxX = window.innerWidth - ball.offsetWidth;
+      const maxY = window.innerHeight - ball.offsetHeight;
+      
+      ball.style.left = Math.max(0, Math.min(newLeft, maxX)) + 'px';
+      ball.style.top = Math.max(0, Math.min(newTop, maxY)) + 'px';
+    });
+    
+    document.addEventListener('mouseup', () => {
+      if (ballDragging) {
+        ballDragging = false;
+        ball.style.cursor = 'grab';
+      }
+    });
+    
+    // Click to restore (only if not dragging)
+    let hasDragged = false;
+    ball.addEventListener('mousedown', () => {
+      hasDragged = false;
+    });
+    ball.addEventListener('mousemove', () => {
+      hasDragged = true;
+    });
+    ball.addEventListener('mouseup', (e) => {
+      if (!hasDragged) {
+        ball.remove();
+        createOverlay();
+      }
+    });
     
     ball.onmouseover = () => ball.style.transform = 'scale(1.1)';
     ball.onmouseout = () => ball.style.transform = 'scale(1)';
