@@ -482,13 +482,15 @@
   let mediaStream = null;
   let mediaRecorder = null;
   let audioChunks = [];
+  let transcriptionInterval = null;
+  let accumulatedText = '';
   
   // Toggle audio capture using getDisplayMedia
   async function toggleAudioCapture() {
     const audioBtn = document.getElementById('ia-audio-btn');
     
     if (isCapturing) {
-      // Stop capturing and transcribe
+      // Stop capturing
       await stopAndTranscribe();
       audioBtn.innerHTML = '🎤';
       audioBtn.title = 'Listen to tab audio (Teams/Meet)';
@@ -531,6 +533,7 @@
       
       mediaStream = stream;
       audioChunks = [];
+      accumulatedText = '';
       
       // Find best supported MIME type
       const mimeTypes = [
@@ -579,11 +582,36 @@
         statusEl.style.color = '#ef4444';
       };
       
-      // Start recording
-      mediaRecorder.start(1000);
+      // Start recording with timeslice for live transcription
+      mediaRecorder.start(3000); // Emit data every 3 seconds
       
-      statusEl.textContent = '🎤 Listening... Click ⏹️ to stop';
+      // Start live transcription
+      startLiveTranscription();
+      
+      // Show blinking indicator
+      statusEl.innerHTML = '<span style="color: #4ade80;">●</span> Listening...';
       statusEl.style.color = '#4ade80';
+      
+      // Animate the dot
+      let dotCount = 0;
+      transcriptionInterval = setInterval(() => {
+        dotCount = (dotCount + 1) % 4;
+        const dots = '.'.repeat(dotCount);
+        statusEl.innerHTML = `<span style="color: #4ade80; animation: blink 1s infinite;">●</span> Listening${dots}`;
+      }, 500);
+      
+      // Add blinking animation style
+      if (!document.getElementById('ia-blink-style')) {
+        const style = document.createElement('style');
+        style.id = 'ia-blink-style';
+        style.textContent = `
+          @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+          }
+        `;
+        document.head.appendChild(style);
+      }
       
       // Handle if user stops sharing
       stream.getVideoTracks()[0].onended = () => {
@@ -605,8 +633,95 @@
     }
   }
   
+  // Start live transcription (polls every 3 seconds)
+  async function startLiveTranscription() {
+    // Get Groq API key
+    const settings = await chrome.storage.local.get(['groqApiKey']);
+    
+    if (!settings.groqApiKey) {
+      statusEl.textContent = 'Add Groq API key in Settings';
+      statusEl.style.color = '#ef4444';
+      return;
+    }
+    
+    // Store for transcription
+    window.iaGroqKey = settings.groqApiKey;
+    
+    // Set up periodic transcription every 3 seconds
+    window.iaTranscribeInterval = setInterval(async () => {
+      if (!isCapturing || audioChunks.length === 0) return;
+      
+      // Get chunks recorded so far
+      const chunksToProcess = [...audioChunks];
+      if (chunksToProcess.length === 0) return;
+      
+      // Create blob from chunks
+      const mimeType = mediaRecorder?.mimeType || 'audio/webm';
+      const audioBlob = new Blob(chunksToProcess, { type: mimeType });
+      
+      // Transcribe
+      const text = await transcribeChunk(audioBlob);
+      
+      if (text && text.length > 0) {
+        // Append to accumulated text
+        accumulatedText = accumulatedText ? accumulatedText + ' ' + text : text;
+        
+        // Update textarea
+        textareaEl.value = accumulatedText;
+        
+        // Show live indicator in status
+        statusEl.innerHTML = `<span style="color: #4ade80; animation: blink 1s infinite;">●</span> Live: "${text.substring(0, 30)}${text.length > 30 ? '...' : ''}"`;
+      }
+    }, 3000);
+  }
+  
+  // Transcribe audio chunk
+  async function transcribeChunk(audioBlob) {
+    if (!window.iaGroqKey) return '';
+    
+    try {
+      // Convert to base64
+      const reader = new FileReader();
+      const base64 = await new Promise((resolve, reject) => {
+        reader.onloadend = () => {
+          const b64 = reader.result.split(',')[1];
+          resolve(b64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(audioBlob);
+      });
+      
+      const result = await chrome.runtime.sendMessage({
+        action: 'transcribeAudio',
+        audioBase64: base64,
+        groqApiKey: window.iaGroqKey,
+        language: 'en'
+      });
+      
+      if (result.success && result.text) {
+        return result.text.trim();
+      }
+      return '';
+    } catch (err) {
+      console.error('Transcription error:', err);
+      return '';
+    }
+  }
+  
   // Stop recording and transcribe
   async function stopAndTranscribe() {
+    // Stop blinking animation
+    if (transcriptionInterval) {
+      clearInterval(transcriptionInterval);
+      transcriptionInterval = null;
+    }
+    
+    // Stop live transcription interval
+    if (window.iaTranscribeInterval) {
+      clearInterval(window.iaTranscribeInterval);
+      window.iaTranscribeInterval = null;
+    }
+    
     if (!mediaRecorder || mediaRecorder.state === 'inactive') {
       return;
     }
@@ -617,7 +732,7 @@
     // Stop recording
     mediaRecorder.stop();
     
-    // Wait for data
+    // Wait for final data
     await new Promise(resolve => {
       mediaRecorder.onstop = resolve;
     });
@@ -633,7 +748,7 @@
       return;
     }
     
-    // Create blob
+    // Create blob from all chunks
     const mimeType = mediaRecorder.mimeType || 'audio/webm';
     const audioBlob = new Blob(audioChunks, { type: mimeType });
     
