@@ -396,92 +396,118 @@
   function minimizeOverlay(e) {
     if (!overlay) return;
     
-    // Get click position relative to overlay
-    const rect = overlay.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
+    // Get the minimize button position
+    const minimizeBtn = e.target.closest('button');
+    const btnRect = minimizeBtn ? minimizeBtn.getBoundingClientRect() : overlay.getBoundingClientRect();
     
-    // Create small ball at click position
+    // Save position where minimize was clicked
+    const savedPosition = {
+      x: btnRect.left + btnRect.width / 2,
+      y: btnRect.top + btnRect.height / 2
+    };
+    
+    // Remove overlay
+    overlay.remove();
+    overlay = null;
+    
+    // Create ball at saved position
+    createMinimizedBall(savedPosition);
+  }
+  
+  function createMinimizedBall(position) {
     const ball = document.createElement('div');
     ball.id = 'interview-assistant-ball';
+    
+    // Ball size
+    const ballSize = 56;
+    
+    // Position ball at click location, constrained to viewport
+    let startX = position ? position.x - ballSize / 2 : window.innerWidth - ballSize - 20;
+    let startY = position ? position.y - ballSize / 2 : window.innerHeight - ballSize - 20;
+    
+    // Constrain to viewport
+    startX = Math.max(0, Math.min(startX, window.innerWidth - ballSize));
+    startY = Math.max(0, Math.min(startY, window.innerHeight - ballSize));
+    
     ball.style.cssText = `
       position: fixed;
-      left: ${rect.left + clickX - 25}px;
-      top: ${rect.top + 10}px;
-      width: 50px;
-      height: 50px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      width: ${ballSize}px;
+      height: ${ballSize}px;
+      background: linear-gradient(135deg, rgba(102,126,234,0.9), rgba(118,75,162,0.9));
       border-radius: 50%;
-      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.5);
-      outline: 2px solid rgba(52, 211, 153, 0.8);
-      outline-offset: 2px;
-      z-index: 2147483647;
-      cursor: grab;
       display: flex;
       align-items: center;
       justify-content: center;
+      cursor: grab;
+      z-index: 2147483646;
+      box-shadow: 0 4px 20px rgba(102,126,234,0.4), 0 0 0 2px rgba(52, 211, 153, 0.8);
       font-size: 24px;
-      transition: transform 0.2s;
+      transition: transform 0.2s, box-shadow 0.2s;
       user-select: none;
+      left: ${startX}px;
+      top: ${startY}px;
     `;
-    ball.textContent = '💼';
+    ball.innerHTML = '💼';
     ball.title = 'Drag to move • Click to restore';
     
-    // Drag functionality for ball
-    let ballDragging = false;
-    let ballOffsetX = 0;
-    let ballOffsetY = 0;
+    // Hover effects
+    ball.onmouseover = () => {
+      ball.style.transform = 'scale(1.1)';
+      ball.style.boxShadow = '0 6px 25px rgba(102,126,234,0.6), 0 0 0 2px rgba(52, 211, 153, 1)';
+    };
+    ball.onmouseout = () => {
+      ball.style.transform = 'scale(1)';
+      ball.style.boxShadow = '0 4px 20px rgba(102,126,234,0.4), 0 0 0 2px rgba(52, 211, 153, 0.8)';
+    };
+    
+    // Drag functionality
+    let isDraggingBall = false;
+    let dragStartPos = { x: 0, y: 0 };
+    let ballStartPos = { x: 0, y: 0 };
+    let hasDragged = false;
     
     ball.addEventListener('mousedown', (e) => {
-      // Only start drag from the ball itself, not from children
-      ballDragging = true;
-      ballOffsetX = e.clientX - ball.offsetLeft;
-      ballOffsetY = e.clientY - ball.offsetTop;
+      isDraggingBall = true;
+      hasDragged = false;
+      dragStartPos = { x: e.clientX, y: e.clientY };
+      ballStartPos = { x: ball.offsetLeft, y: ball.offsetTop };
       ball.style.cursor = 'grabbing';
-      e.preventDefault(); // Prevent text selection
+      e.preventDefault();
     });
     
     document.addEventListener('mousemove', (e) => {
-      if (!ballDragging || !ball.parentNode) return;
+      if (!isDraggingBall) return;
+      hasDragged = true;
       
-      const newLeft = e.clientX - ballOffsetX;
-      const newTop = e.clientY - ballOffsetY;
+      const dx = e.clientX - dragStartPos.x;
+      const dy = e.clientY - dragStartPos.y;
       
-      // Keep within viewport
-      const maxX = window.innerWidth - ball.offsetWidth;
-      const maxY = window.innerHeight - ball.offsetHeight;
+      let newX = ballStartPos.x + dx;
+      let newY = ballStartPos.y + dy;
       
-      ball.style.left = Math.max(0, Math.min(newLeft, maxX)) + 'px';
-      ball.style.top = Math.max(0, Math.min(newTop, maxY)) + 'px';
+      // Constrain to viewport bounds
+      newX = Math.max(0, Math.min(newX, window.innerWidth - ballSize));
+      newY = Math.max(0, Math.min(newY, window.innerHeight - ballSize));
+      
+      ball.style.left = newX + 'px';
+      ball.style.top = newY + 'px';
     });
     
     document.addEventListener('mouseup', () => {
-      if (ballDragging) {
-        ballDragging = false;
+      if (isDraggingBall) {
+        isDraggingBall = false;
         ball.style.cursor = 'grab';
       }
     });
     
     // Click to restore (only if not dragging)
-    let hasDragged = false;
-    ball.addEventListener('mousedown', () => {
-      hasDragged = false;
-    });
-    ball.addEventListener('mousemove', () => {
-      hasDragged = true;
-    });
-    ball.addEventListener('mouseup', (e) => {
+    ball.addEventListener('click', (e) => {
       if (!hasDragged) {
         ball.remove();
         createOverlay();
       }
     });
     
-    ball.onmouseover = () => ball.style.transform = 'scale(1.1)';
-    ball.onmouseout = () => ball.style.transform = 'scale(1)';
-    
-    // Remove overlay, add ball
-    overlay.remove();
-    overlay = null;
     document.body.appendChild(ball);
   }
   
