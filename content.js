@@ -314,8 +314,8 @@
       padding: 12px;
       background: rgba(30, 41, 59, 0.5);
       border-radius: 8px;
-      font-size: 13px;
-      line-height: 1.5;
+      font-size: 15px;
+      line-height: 1.6;
       white-space: pre-wrap;
       min-height: 80px;
       max-height: 200px;
