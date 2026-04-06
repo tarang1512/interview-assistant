@@ -769,6 +769,11 @@
   async function transcribeChunk(audioBlob) {
     if (!window.iaGroqKey) return '';
     
+    // Skip if audio is too small (likely silence/noise)
+    if (audioBlob.size < 1000) {
+      return '';
+    }
+    
     try {
       // Convert to base64
       const reader = new FileReader();
@@ -789,7 +794,28 @@
       });
       
       if (result.success && result.text) {
-        return result.text.trim();
+        const text = result.text.trim();
+        // Skip empty or very short transcriptions (likely noise)
+        if (text.length < 2) return '';
+        
+        // Skip repetitive transcriptions (e.g., "thank you thank you")
+        const words = text.toLowerCase().split(/\s+/);
+        const uniqueWords = [...new Set(words)];
+        if (uniqueWords.length === 1 && words.length > 2) {
+          // Same word repeated 3+ times - skip
+          return '';
+        }
+        
+        // Skip common hallucination patterns
+        const hallucinationPatterns = [
+          /^(thank you|thanks|okay|yes|no|please)(\s+\1)+$/i,
+          /^(uh|um|er|mm)(\s+\1)+$/i
+        ];
+        for (const pattern of hallucinationPatterns) {
+          if (pattern.test(text)) return '';
+        }
+        
+        return text;
       }
       return '';
     } catch (err) {
