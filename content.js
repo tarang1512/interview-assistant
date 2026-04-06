@@ -574,6 +574,8 @@
   let audioChunks = [];
   let transcriptionInterval = null;
   let accumulatedText = '';
+  let savedStream = null; // Reuse stream after first permission
+  let savedAudioTrack = null;
   
   // Toggle audio capture using getDisplayMedia
   async function toggleAudioCapture() {
@@ -581,18 +583,18 @@
     
     if (isCapturing) {
       // Stop capturing
-      await stopAndTranscribe();
+      await stopTranscription();
       audioBtn.innerHTML = '🎤';
-      audioBtn.title = 'Listen to tab audio (Teams/Meet)';
+      audioBtn.title = 'Start transcription';
       audioBtn.style.background = 'rgba(52, 211, 153, 0.2)';
       audioBtn.style.borderColor = 'rgba(52, 211, 153, 0.4)';
       isCapturing = false;
     } else {
       // Start capturing
-      const started = await startDisplayMediaCapture();
+      const started = await startTranscription();
       if (started) {
         audioBtn.innerHTML = '⏹️';
-        audioBtn.title = 'Stop and transcribe';
+        audioBtn.title = 'Stop transcription';
         audioBtn.style.background = 'rgba(239, 68, 68, 0.3)';
         audioBtn.style.borderColor = 'rgba(239, 68, 68, 0.6)';
         isCapturing = true;
@@ -600,28 +602,40 @@
     }
   }
   
-  // Start capture using getDisplayMedia (user selects tab with audio)
-  async function startDisplayMediaCapture() {
+  // Start transcription (reuse stream if available)
+  async function startTranscription() {
     try {
-      statusEl.textContent = 'Select a tab to share audio...';
-      statusEl.style.color = '#fbbf24';
-      
-      // Prompt user to select a tab/window with audio
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,  // Required for tab selection
-        audio: true    // Request audio
-      });
-      
-      // Check if we got audio
-      const audioTracks = stream.getAudioTracks();
-      if (audioTracks.length === 0) {
-        statusEl.textContent = 'No audio. Make sure to share a tab WITH audio.';
-        statusEl.style.color = '#ef4444';
-        stream.getTracks().forEach(t => t.stop());
-        return false;
+      // Check if we need to request permission
+      if (!savedStream) {
+        statusEl.textContent = 'Select a tab to share audio...';
+        statusEl.style.color = '#fbbf24';
+        
+        // First time - request permission
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: true
+        });
+        
+        const audioTracks = stream.getAudioTracks();
+        if (audioTracks.length === 0) {
+          statusEl.textContent = 'No audio. Share a tab WITH audio.';
+          statusEl.style.color = '#ef4444';
+          stream.getTracks().forEach(t => t.stop());
+          return false;
+        }
+        
+        // Save for reuse
+        savedAudioTrack = audioTracks[0];
+        
+        // Stop video track (we only need audio)
+        stream.getVideoTracks().forEach(t => t.stop());
       }
       
-      mediaStream = stream;
+      // Start recording from saved track
+      statusEl.textContent = 'Starting transcription...';
+      statusEl.style.color = '#fbbf24';
+      
+      mediaStream = new MediaStream([savedAudioTrack]);
       audioChunks = [];
       accumulatedText = '';
       
@@ -644,20 +658,13 @@
       if (!selectedMime) {
         statusEl.textContent = 'Browser does not support audio recording';
         statusEl.style.color = '#ef4444';
-        stream.getTracks().forEach(t => t.stop());
         return false;
       }
       
-      // Create MediaRecorder with only audio tracks
-      const audioOnlyStream = new MediaStream(audioTracks);
-      
       try {
-        mediaRecorder = new MediaRecorder(audioOnlyStream, {
-          mimeType: selectedMime
-        });
+        mediaRecorder = new MediaRecorder(mediaStream, { mimeType: selectedMime });
       } catch (e) {
-        // Try without specifying mimeType
-        mediaRecorder = new MediaRecorder(audioOnlyStream);
+        mediaRecorder = new MediaRecorder(mediaStream);
       }
       
       mediaRecorder.ondataavailable = (event) => {
@@ -668,53 +675,23 @@
       
       mediaRecorder.onerror = (event) => {
         console.error('MediaRecorder error:', event);
-        statusEl.textContent = 'Recording error';
-        statusEl.style.color = '#ef4444';
       };
       
-      // Start recording with timeslice for live transcription
-      mediaRecorder.start(5000); // Emit data every 5 seconds (larger chunks)
+      // Start recording
+      mediaRecorder.start(5000);
       
       // Start live transcription
       startLiveTranscription();
       
       // Show blinking indicator
-      statusEl.innerHTML = '<span style="color: #4ade80;">●</span> Listening...';
+      statusEl.innerHTML = '<span style="color: #4ade80;">●</span> Transcribing...';
       statusEl.style.color = '#4ade80';
-      
-      // Animate the dot
-      let dotCount = 0;
-      transcriptionInterval = setInterval(() => {
-        dotCount = (dotCount + 1) % 4;
-        const dots = '.'.repeat(dotCount);
-        statusEl.innerHTML = `<span style="color: #4ade80; animation: blink 1s infinite;">●</span> Listening${dots}`;
-      }, 500);
-      
-      // Add blinking animation style
-      if (!document.getElementById('ia-blink-style')) {
-        const style = document.createElement('style');
-        style.id = 'ia-blink-style';
-        style.textContent = `
-          @keyframes blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.3; }
-          }
-        `;
-        document.head.appendChild(style);
-      }
-      
-      // Handle if user stops sharing
-      stream.getVideoTracks()[0].onended = () => {
-        if (isCapturing) {
-          stopAndTranscribe();
-        }
-      };
       
       return true;
     } catch (err) {
       console.error('Audio capture error:', err);
       if (err.name === 'NotAllowedError') {
-        statusEl.textContent = 'Cancelled - no tab selected';
+        statusEl.textContent = 'Permission denied';
       } else {
         statusEl.textContent = 'Error: ' + err.message;
       }
@@ -723,7 +700,28 @@
     }
   }
   
-  // Start live transcription (polls every 3 seconds)
+  // Stop transcription (keep stream for reuse)
+  async function stopTranscription() {
+    // Stop transcription interval
+    if (window.iaTranscribeInterval) {
+      clearInterval(window.iaTranscribeInterval);
+      window.iaTranscribeInterval = null;
+    }
+    
+    // Stop recorder
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+    
+    // Clear chunks
+    audioChunks = [];
+    
+    // Update status
+    statusEl.textContent = '✓ Transcription stopped. Click 🎤 to resume.';
+    statusEl.style.color = '#4ade80';
+  }
+  
+  // Start live transcription (polls every 5 seconds)
   async function startLiveTranscription() {
     // Get Groq API key
     const settings = await chrome.storage.local.get(['groqApiKey']);
@@ -833,106 +831,6 @@
       console.error('Transcription error:', err);
       return '';
     }
-  }
-  
-  // Stop recording and transcribe
-  async function stopAndTranscribe() {
-    // Stop blinking animation
-    if (transcriptionInterval) {
-      clearInterval(transcriptionInterval);
-      transcriptionInterval = null;
-    }
-    
-    // Stop live transcription interval
-    if (window.iaTranscribeInterval) {
-      clearInterval(window.iaTranscribeInterval);
-      window.iaTranscribeInterval = null;
-    }
-    
-    if (!mediaRecorder || mediaRecorder.state === 'inactive') {
-      return;
-    }
-    
-    statusEl.textContent = 'Processing audio...';
-    statusEl.style.color = '#fbbf24';
-    
-    // Stop recording
-    mediaRecorder.stop();
-    
-    // Wait for final data
-    await new Promise(resolve => {
-      mediaRecorder.onstop = resolve;
-    });
-    
-    // Stop all tracks
-    if (mediaStream) {
-      mediaStream.getTracks().forEach(t => t.stop());
-    }
-    
-    if (audioChunks.length === 0) {
-      statusEl.textContent = 'No audio recorded';
-      statusEl.style.color = '#ef4444';
-      return;
-    }
-    
-    // Create blob from all chunks
-    const mimeType = mediaRecorder.mimeType || 'audio/webm';
-    const audioBlob = new Blob(audioChunks, { type: mimeType });
-    
-    // Convert to base64
-    const reader = new FileReader();
-    const audioBase64 = await new Promise((resolve, reject) => {
-      reader.onloadend = () => {
-        const base64 = reader.result.split(',')[1];
-        resolve(base64);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(audioBlob);
-    });
-    
-    // Get Groq API key
-    const settings = await chrome.storage.local.get(['groqApiKey']);
-    
-    if (!settings.groqApiKey) {
-      statusEl.textContent = 'Add Groq API key in Settings';
-      statusEl.style.color = '#ef4444';
-      return;
-    }
-    
-    statusEl.textContent = 'Transcribing...';
-    
-    // Call backend for transcription
-    try {
-      const result = await chrome.runtime.sendMessage({
-        action: 'transcribeAudio',
-        audioBase64: audioBase64,
-        groqApiKey: settings.groqApiKey,
-        language: 'en'
-      });
-      
-      if (result.success && result.text) {
-        // Append to question field
-        const currentText = textareaEl.value.trim();
-        if (currentText) {
-          textareaEl.value = currentText + ' ' + result.text;
-        } else {
-          textareaEl.value = result.text;
-        }
-        statusEl.textContent = '✓ Transcribed';
-        statusEl.style.color = '#4ade80';
-      } else {
-        statusEl.textContent = result.error || 'Transcription failed';
-        statusEl.style.color = '#ef4444';
-      }
-    } catch (err) {
-      statusEl.textContent = 'Error: ' + err.message;
-      statusEl.style.color = '#ef4444';
-    }
-    
-    // Reset
-    audioChunks = [];
-    mediaRecorder = null;
-    mediaStream = null;
   }
   
   // Initialize
