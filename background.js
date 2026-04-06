@@ -8,67 +8,10 @@
  * - No analytics or telemetry
  */
 
-// Audio capture state
+// Audio capture state (for reference - actual capture happens in content script)
 let audioCaptureState = {
-  isCapturing: false,
-  streamId: null,
-  offscreenReady: false,
-  targetTabId: null
+  isCapturing: false
 };
-
-// Create offscreen document if needed
-async function ensureOffscreenDocument() {
-  const existingContexts = await chrome.runtime.getContexts({
-    contextTypes: ['OFFSCREEN_DOCUMENT'],
-    documentUrls: [chrome.runtime.getURL('offscreen.html')]
-  });
-  
-  if (existingContexts.length > 0) {
-    audioCaptureState.offscreenReady = true;
-    return true;
-  }
-  
-  try {
-    await chrome.offscreen.createDocument({
-      url: 'offscreen.html',
-      reasons: ['USER_MEDIA', 'AUDIO_CAPTURE'],
-      justification: 'Recording tab audio for speech-to-text transcription'
-    });
-    audioCaptureState.offscreenReady = true;
-    return true;
-  } catch (e) {
-    // Document might already exist
-    if (e.message && e.message.includes('already exists')) {
-      audioCaptureState.offscreenReady = true;
-      return true;
-    }
-    console.error('Failed to create offscreen document:', e);
-    return false;
-  }
-}
-
-// Close offscreen document
-async function closeOffscreenDocument() {
-  try {
-    await chrome.offscreen.closeDocument();
-    audioCaptureState.offscreenReady = false;
-  } catch (e) {
-    // Ignore if doesn't exist
-  }
-}
-
-// Send message to offscreen document
-async function sendToOffscreen(message) {
-  // Get the offscreen document's runtime ID
-  const offscreenUrl = chrome.runtime.getURL('offscreen.html');
-  
-  // Use chrome.runtime.sendMessage with the offscreen document URL
-  return new Promise((resolve) => {
-    chrome.runtime.sendMessage(message, (response) => {
-      resolve(response);
-    });
-  });
-}
 
 // Listen for messages
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
@@ -86,20 +29,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
   
-  if (request.action === 'startAudioCapture') {
-    startAudioCapture()
-      .then(result => sendResponse(result))
-      .catch(error => sendResponse({ success: false, error: error.message }));
-    return true;
-  }
-  
-  if (request.action === 'stopAudioCapture') {
-    stopAudioCapture()
-      .then(result => sendResponse(result))
-      .catch(error => sendResponse({ success: false, error: error.message }));
-    return true;
-  }
-  
   if (request.action === 'transcribeAudio') {
     transcribeAudio(request.audioBase64, request.groqApiKey, request.language)
       .then(result => sendResponse(result))
@@ -107,111 +36,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
   
-  // Don't handle startCapture/stopCapture in background - those go to offscreen
-  if (request.action === 'startCapture' || request.action === 'stopCapture') {
-    return false; // Let offscreen document handle it
-  }
-  
   return false;
 });
-
-// Start audio capture using tabCapture
-async function startAudioCapture() {
-  try {
-    console.log('[Background] Starting audio capture...');
-    
-    // Get the current active tab
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    
-    if (!tab) {
-      return { success: false, error: 'No active tab found' };
-    }
-    
-    console.log('[Background] Target tab:', tab.id, tab.url);
-    
-    // Store target tab
-    audioCaptureState.targetTabId = tab.id;
-    
-    // Get stream ID for the tab
-    const streamId = await new Promise((resolve, reject) => {
-      chrome.tabCapture.getMediaStreamId(
-        { targetTabId: tab.id },
-        (id) => {
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
-          } else if (!id) {
-            reject(new Error('Failed to get stream ID'));
-          } else {
-            console.log('[Background] Got streamId:', id.substring(0, 20) + '...');
-            resolve(id);
-          }
-        }
-      );
-    });
-    
-    audioCaptureState.streamId = streamId;
-    
-    // Create offscreen document
-    console.log('[Background] Ensuring offscreen document...');
-    const offscreenReady = await ensureOffscreenDocument();
-    if (!offscreenReady) {
-      return { success: false, error: 'Could not create audio capture context' };
-    }
-    
-    // Wait a bit for offscreen document to be ready
-    await new Promise(resolve => setTimeout(resolve, 100));
-    
-    // Start capture in offscreen document
-    console.log('[Background] Sending startCapture to offscreen...');
-    const response = await chrome.runtime.sendMessage({
-      action: 'startCapture',
-      streamId: streamId
-    });
-    
-    console.log('[Background] Offscreen response:', response);
-    
-    if (!response || !response.success) {
-      return { success: false, error: response?.error || 'Failed to start capture in offscreen' };
-    }
-    
-    audioCaptureState.isCapturing = true;
-    
-    return { success: true, streamId, tabId: tab.id };
-  } catch (error) {
-    console.error('[Background] Error starting audio capture:', error);
-    return { success: false, error: error.message };
-  }
-}
-
-// Stop audio capture
-async function stopAudioCapture() {
-  try {
-    console.log('[Background] Stopping audio capture...');
-    
-    if (!audioCaptureState.isCapturing) {
-      return { success: true, audioBase64: null };
-    }
-    
-    // Stop capture in offscreen document
-    const response = await chrome.runtime.sendMessage({
-      action: 'stopCapture'
-    });
-    
-    console.log('[Background] Stop response:', response ? 'received' : 'null');
-    
-    audioCaptureState.isCapturing = false;
-    audioCaptureState.streamId = null;
-    
-    return {
-      success: true,
-      audioBase64: response?.audioBase64 || null
-    };
-  } catch (error) {
-    console.error('[Background] Error stopping audio capture:', error);
-    audioCaptureState.isCapturing = false;
-    return { success: false, error: error.message };
-  }
-}
 
 // Transcribe audio using Groq Whisper API
 async function transcribeAudio(audioBase64, groqApiKey, language = 'en') {

@@ -99,409 +99,271 @@
   }
   
   function createOverlay() {
-    // Add custom styles for scrollbar
-    if (!document.getElementById('ia-styles')) {
-      const style = document.createElement('style');
-      style.id = 'ia-styles';
-      style.textContent = `
-        #ia-answer-scroll::-webkit-scrollbar { width: 10px; }
-        #ia-answer-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.1); border-radius: 5px; }
-        #ia-answer-scroll::-webkit-scrollbar-thumb { background: rgba(102,126,234,0.8); border-radius: 5px; }
-        #ia-answer-scroll::-webkit-scrollbar-thumb:hover { background: rgba(118,75,162,1); }
-      `;
-      document.head.appendChild(style);
-    }
+    // Check viewport size
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
     
-    // Main overlay container - floating draggable window
+    // Overlay dimensions
+    const overlayWidth = 420;
+    const overlayHeight = 580;
+    
+    // Create overlay container
     overlay = document.createElement('div');
     overlay.id = 'interview-assistant-overlay';
     overlay.style.cssText = `
       position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 420px;
-      height: 580px;
-      max-width: 95vw;
-      max-height: 90vh;
-      background: rgba(15, 15, 25, 0.85);
-      backdrop-filter: blur(40px);
-      -webkit-backdrop-filter: blur(40px);
+      top: 20px;
+      left: 20px;
+      width: ${overlayWidth}px;
+      max-height: ${overlayHeight}px;
+      background: rgba(15, 23, 42, 0.95);
       border-radius: 16px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.1);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
       z-index: 2147483647;
-      display: flex;
-      flex-direction: column;
-      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
-      color: #fff;
-      user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: white;
       overflow: hidden;
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      resize: both;
+      min-width: 300px;
+      min-height: 400px;
     `;
     
-    // Header - draggable, iOS glass style
+    // Dragging functionality
+    let isDragging = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    
+    overlay.addEventListener('mousedown', (e) => {
+      // Only start drag from header area
+      if (e.target.closest('.ia-header')) {
+        isDragging = true;
+        dragOffsetX = e.clientX - overlay.offsetLeft;
+        dragOffsetY = e.clientY - overlay.offsetTop;
+        overlay.style.cursor = 'grabbing';
+      }
+    });
+    
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      
+      let newLeft = e.clientX - dragOffsetX;
+      let newTop = e.clientY - dragOffsetY;
+      
+      // Keep within viewport
+      newLeft = Math.max(0, Math.min(newLeft, viewportWidth - overlay.offsetWidth));
+      newTop = Math.max(0, Math.min(newTop, viewportHeight - overlay.offsetHeight));
+      
+      overlay.style.left = newLeft + 'px';
+      overlay.style.top = newTop + 'px';
+    });
+    
+    document.addEventListener('mouseup', () => {
+      isDragging = false;
+      overlay.style.cursor = 'default';
+    });
+    
+    // Header
     const header = document.createElement('div');
+    header.className = 'ia-header';
     header.style.cssText = `
+      padding: 16px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      cursor: grab;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 14px 18px;
-      background: rgba(255, 255, 255, 0.08);
-      border-bottom: 0.5px solid rgba(255, 255, 255, 0.1);
-      flex-shrink: 0;
-      cursor: grab;
     `;
-    header.addEventListener('mousedown', () => header.style.cursor = 'grabbing');
-    header.addEventListener('mouseup', () => header.style.cursor = 'grab');
     
-    const title = document.createElement('div');
-    title.style.cssText = 'font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px;';
-    title.innerHTML = '<span style="font-size: 20px;">🎯</span> Interview Assistant';
+    const title = document.createElement('span');
+    title.style.cssText = 'font-size: 16px; font-weight: 600;';
+    title.textContent = 'Interview Assistant';
     
-    const headerBtns = document.createElement('div');
-    headerBtns.style.cssText = 'display: flex; gap: 12px;';
+    // Button container
+    const btnContainer = document.createElement('div');
+    btnContainer.style.cssText = 'display: flex; gap: 8px;';
     
     // Minimize button
-    const minBtn = document.createElement('button');
-    minBtn.innerHTML = '−';
-    minBtn.title = 'Minimize';
-    minBtn.style.cssText = `
+    const minimizeBtn = document.createElement('button');
+    minimizeBtn.innerHTML = '−';
+    minimizeBtn.title = 'Minimize';
+    minimizeBtn.style.cssText = `
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: white;
       width: 28px;
       height: 28px;
       border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.2);
-      background: rgba(255,255,255,0.1);
-      color: #fff;
-      font-size: 18px;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.2s;
+      font-size: 18px;
+      line-height: 1;
     `;
-    minBtn.onmouseover = () => minBtn.style.background = 'rgba(255,255,255,0.2)';
-    minBtn.onmouseout = () => minBtn.style.background = 'rgba(255,255,255,0.1)';
-    document.addEventListener('mouseup', () => {
-      isDraggingOverlay = false;
-      header.style.cursor = 'grab';
-    });
-    
-    // Minimize button saves position and creates ball at minimize button location
-    minBtn.onclick = (e) => {
-      // Get the minimize button's position (where user clicked)
-      const btnRect = minBtn.getBoundingClientRect();
-      const savedPosition = {
-        x: btnRect.left + btnRect.width / 2, // center of button
-        y: btnRect.top + btnRect.height / 2
-      };
-      overlay.remove();
-      createMinimizedBall(savedPosition);
+    minimizeBtn.onclick = (e) => {
+      e.stopPropagation();
+      minimizeOverlay(e);
     };
     
+    // Close button
     const closeBtn = document.createElement('button');
-    closeBtn.innerHTML = '✕';
+    closeBtn.innerHTML = '×';
     closeBtn.title = 'Close';
     closeBtn.style.cssText = `
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: white;
       width: 28px;
       height: 28px;
       border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.2);
-      background: rgba(255,59,48,0.3);
-      color: #fff;
-      font-size: 14px;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.2s;
+      font-size: 18px;
+      line-height: 1;
     `;
-    closeBtn.onmouseover = () => closeBtn.style.background = 'rgba(255,59,48,0.6)';
-    closeBtn.onmouseout = () => closeBtn.style.background = 'rgba(255,59,48,0.3)';
     closeBtn.onclick = () => overlay.remove();
     
-    headerBtns.appendChild(minBtn);
-    headerBtns.appendChild(closeBtn);
+    btnContainer.appendChild(minimizeBtn);
+    btnContainer.appendChild(closeBtn);
     header.appendChild(title);
-    header.appendChild(headerBtns);
+    header.appendChild(btnContainer);
     overlay.appendChild(header);
     
-    // Content wrapper - scrollable
-    const contentWrapper = document.createElement('div');
-    contentWrapper.style.cssText = 'flex: 1; overflow: hidden; display: flex; flex-direction: column;';
+    // Content container
+    const content = document.createElement('div');
+    content.style.cssText = 'padding: 16px; overflow-y: auto; max-height: calc(580px - 140px);';
     
-    // Main content area
-    const mainContent = document.createElement('div');
-    mainContent.style.cssText = 'padding: 16px 20px; flex: 1; overflow-y: auto;';
+    // Status
+    statusEl = document.createElement('div');
+    statusEl.style.cssText = 'font-size: 12px; color: #9ca3af; margin-bottom: 8px;';
+    statusEl.textContent = 'Ready';
+    content.appendChild(statusEl);
     
-    // Resume upload section - iOS glass style (darker transparent)
-    const resumeSection = document.createElement('div');
-    resumeSection.style.cssText = `
-      padding: 10px 14px;
-      background: rgba(255, 255, 255, 0.03);
-      border-bottom: 0.5px solid rgba(255, 255, 255, 0.08);
-      flex-shrink: 0;
-    `;
+    // Resume upload
+    const resumeLabel = document.createElement('label');
+    resumeLabel.style.cssText = 'display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px;';
+    resumeLabel.textContent = 'Resume (optional)';
+    content.appendChild(resumeLabel);
     
-    const resumeRow = document.createElement('div');
-    resumeRow.style.cssText = 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap;';
+    resumeStatusEl = document.createElement('div');
+    resumeStatusEl.style.cssText = 'font-size: 11px; color: #6b7280; margin-bottom: 8px;';
+    content.appendChild(resumeStatusEl);
     
-    const resumeLabel = document.createElement('span');
-    resumeLabel.textContent = '📄 Resume:';
-    resumeLabel.style.cssText = 'font-size: 13px; color: #aaa;';
-    
-    const resumeUploadBtn = document.createElement('label');
-    resumeUploadBtn.style.cssText = `
-      padding: 6px 10px;
-      background: rgba(102,126,234,0.25);
-      border: 1px solid rgba(102,126,234,0.4);
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = '.pdf,.txt';
+    fileInput.style.cssText = `
+      width: 100%;
+      padding: 8px;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(139, 92, 246, 0.3);
       border-radius: 8px;
-      font-size: 11px;
-      cursor: pointer;
-      transition: all 0.2s;
+      color: white;
+      font-size: 13px;
+      margin-bottom: 12px;
     `;
-    resumeUploadBtn.textContent = 'Upload PDF/TXT';
-    resumeUploadBtn.onmouseover = () => resumeUploadBtn.style.background = 'rgba(102,126,234,0.5)';
-    resumeUploadBtn.onmouseout = () => resumeUploadBtn.style.background = 'rgba(102,126,234,0.3)';
-    
-    const resumeInput = document.createElement('input');
-    resumeInput.type = 'file';
-    resumeInput.accept = '.pdf,.txt';
-    resumeInput.style.cssText = 'display: none;';
-    resumeInput.onchange = async (e) => {
+    fileInput.onchange = async (e) => {
       const file = e.target.files[0];
       if (file) {
-        resumeStatusEl.textContent = 'Processing...';
+        resumeStatusEl.textContent = 'Extracting...';
         resumeStatusEl.style.color = '#fbbf24';
+        
         try {
-          if (file.name.toLowerCase().endsWith('.pdf')) {
-            // Handle PDF files via backend
-            resumeStatusEl.textContent = 'Extracting text via server...';
-            resumeStatusEl.style.color = '#fbbf24';
-            
-            try {
-              resumeText = await extractPDFViaBackend(file);
-              
-              if (!resumeText || resumeText.length < 50) {
-                resumeStatusEl.textContent = 'PDF not readable. Use "Paste Text" instead.';
-                resumeStatusEl.style.color = '#ef4444';
-                resumeText = null;
-                return;
-              }
-              
-              resumeStatusEl.textContent = `✓ ${file.name} (${resumeText.length} chars)`;
-              resumeStatusEl.style.color = '#4ade80';
-              clearResumeBtn.style.display = 'inline-block';
-            } catch (err) {
-              resumeStatusEl.textContent = err.message || 'PDF extraction failed';
-              resumeStatusEl.style.color = '#ef4444';
-              resumeText = null;
-            }
+          if (file.name.endsWith('.pdf')) {
+            resumeText = await extractPDFViaBackend(file);
           } else {
-            // Handle TXT files
-            const reader = new FileReader();
-            reader.onload = (event) => {
-              resumeText = event.target.result;
-              if (resumeText.length < 50) {
-                resumeStatusEl.textContent = 'Error: File too short';
-                resumeStatusEl.style.color = '#ef4444';
-                resumeText = null;
-                return;
-              }
-              resumeStatusEl.textContent = `✓ ${file.name} loaded`;
-              resumeStatusEl.style.color = '#4ade80';
-              clearResumeBtn.style.display = 'inline-block';
-            };
-            reader.onerror = () => {
-              resumeStatusEl.textContent = 'Error reading file';
-              resumeStatusEl.style.color = '#ef4444';
-            };
-            reader.readAsText(file);
+            // Text file
+            resumeText = await file.text();
           }
+          resumeStatusEl.textContent = `✓ ${file.name} (${resumeText.length} chars)`;
+          resumeStatusEl.style.color = '#4ade80';
         } catch (err) {
-          resumeStatusEl.textContent = 'Error: ' + err.message;
+          resumeStatusEl.textContent = '✗ Failed to extract: ' + err.message;
           resumeStatusEl.style.color = '#ef4444';
           resumeText = null;
         }
       }
     };
-    resumeUploadBtn.appendChild(resumeInput);
+    content.appendChild(fileInput);
     
-    // Paste text button
-    const pasteResumeBtn = document.createElement('button');
-    pasteResumeBtn.textContent = 'Paste Text';
-    pasteResumeBtn.style.cssText = `
-      padding: 6px 10px;
-      background: rgba(102,126,234,0.25);
-      border: 1px solid rgba(102,126,234,0.4);
-      border-radius: 8px;
-      font-size: 11px;
-      cursor: pointer;
-      color: #fff;
-    `;
-    pasteResumeBtn.onclick = () => {
-      navigator.clipboard.readText().then(text => {
-        if (text && text.length > 50) {
-          resumeText = text;
-          resumeStatusEl.textContent = '✓ Text pasted from clipboard';
-          resumeStatusEl.style.color = '#4ade80';
-          clearResumeBtn.style.display = 'inline-block';
-        } else {
-          resumeStatusEl.textContent = 'Clipboard empty or too short';
-          resumeStatusEl.style.color = '#ef4444';
-        }
-      }).catch(() => {
-        resumeStatusEl.textContent = 'Cannot access clipboard';
-        resumeStatusEl.style.color = '#ef4444';
-      });
-    };
-    
-    // Clear resume button
-    const clearResumeBtn = document.createElement('button');
-    clearResumeBtn.textContent = 'Clear';
-    clearResumeBtn.style.cssText = `
-      padding: 6px 10px;
-      background: rgba(239,68,68,0.2);
-      border: 1px solid rgba(239,68,68,0.4);
-      border-radius: 8px;
-      font-size: 11px;
-      cursor: pointer;
-      color: #ef4444;
-      display: none;
-    `;
-    clearResumeBtn.onclick = () => {
-      resumeText = null;
-      resumeStatusEl.textContent = '';
-      clearResumeBtn.style.display = 'none';
-    };
-    
-    resumeStatusEl = document.createElement('span');
-    resumeStatusEl.style.cssText = 'font-size: 11px; margin-left: 8px;';
-    
-    resumeRow.appendChild(resumeLabel);
-    resumeRow.appendChild(resumeUploadBtn);
-    resumeRow.appendChild(pasteResumeBtn);
-    resumeRow.appendChild(clearResumeBtn);
-    resumeRow.appendChild(resumeStatusEl);
-    resumeSection.appendChild(resumeRow);
-    mainContent.appendChild(resumeSection);
-    
-    // Question input - iOS glass style
-    const questionSection = document.createElement('div');
-    questionSection.style.cssText = 'margin-top: 12px;';
-    
-    const questionLabel = document.createElement('div');
-    questionLabel.textContent = 'Interview Question:';
-    questionLabel.style.cssText = 'font-size: 13px; color: #aaa; margin-bottom: 8px;';
-    questionSection.appendChild(questionLabel);
+    // Question input
+    const questionLabel = document.createElement('label');
+    questionLabel.style.cssText = 'display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px;';
+    questionLabel.textContent = 'Interview Question';
+    content.appendChild(questionLabel);
     
     textareaEl = document.createElement('textarea');
-    textareaEl.placeholder = 'e.g., "Tell me about your current role and responsibilities"';
+    textareaEl.placeholder = 'Type the interview question...';
     textareaEl.style.cssText = `
       width: 100%;
-      height: 80px;
-      background: rgba(255,255,255,0.05);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 12px;
+      height: 100px;
       padding: 12px;
-      color: #fff;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      border-radius: 8px;
+      color: white;
       font-size: 14px;
-      resize: none;
+      resize: vertical;
       box-sizing: border-box;
-      font-family: inherit;
     `;
-    textareaEl.onfocus = () => textareaEl.style.borderColor = 'rgba(102,126,234,0.6)';
-    textareaEl.onblur = () => textareaEl.style.borderColor = 'rgba(255,255,255,0.1)';
-    questionSection.appendChild(textareaEl);
+    content.appendChild(textareaEl);
     
-    mainContent.appendChild(questionSection);
+    overlay.appendChild(content);
     
-    // Status
-    statusEl = document.createElement('div');
-    statusEl.style.cssText = 'font-size: 12px; color: #888; margin-top: 12px; min-height: 18px;';
-    mainContent.appendChild(statusEl);
-    
-    // Answer area - iOS glass style
-    const answerSection = document.createElement('div');
-    answerSection.style.cssText = 'margin-top: 16px; flex: 1; display: flex; flex-direction: column; min-height: 200px;';
-    
-    const answerLabel = document.createElement('div');
-    answerLabel.textContent = 'AI Answer:';
-    answerLabel.style.cssText = 'font-size: 13px; color: #aaa; margin-bottom: 8px;';
-    answerSection.appendChild(answerLabel);
-    
-    // Answer container with scroll
-    const answerContainer = document.createElement('div');
-    answerContainer.id = 'ia-answer-scroll';
-    answerContainer.style.cssText = `
-      flex: 1;
-      background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 12px;
-      padding: 12px;
-      overflow-y: auto;
-      font-size: 14px;
-      line-height: 1.6;
-      white-space: pre-wrap;
-    `;
-    
+    // Answer area
     answerEl = document.createElement('div');
-    answerEl.style.cssText = 'color: rgba(255,255,255,0.8);';
-    answerEl.textContent = 'Your AI-generated answer will appear here...';
-    answerContainer.appendChild(answerEl);
-    answerSection.appendChild(answerContainer);
-    
-    mainContent.appendChild(answerSection);
-    contentWrapper.appendChild(mainContent);
-    overlay.appendChild(contentWrapper);
-    
-    // Footer with submit button
-    const footer = document.createElement('div');
-    footer.style.cssText = `
-      padding: 16px 20px;
-      background: rgba(255, 255, 255, 0.03);
-      border-top: 0.5px solid rgba(255, 255, 255, 0.08);
-      display: flex;
-      gap: 12px;
-      flex-shrink: 0;
+    answerEl.style.cssText = `
+      margin-top: 12px;
+      padding: 12px;
+      background: rgba(30, 41, 59, 0.5);
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      min-height: 80px;
+      max-height: 200px;
+      overflow-y: auto;
     `;
+    answerEl.textContent = 'Answer will appear here...';
+    content.appendChild(answerEl);
+    
+    // Footer with buttons
+    const footer = document.createElement('div');
+    footer.style.cssText = 'display: flex; gap: 8px; padding: 16px; border-top: 1px solid rgba(139, 92, 246, 0.2);';
     
     submitBtn = document.createElement('button');
     submitBtn.textContent = 'Generate Answer';
     submitBtn.style.cssText = `
       flex: 1;
-      padding: 12px;
-      background: linear-gradient(135deg, rgba(102,126,234,0.8), rgba(118,75,162,0.8));
+      padding: 12px 16px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       border: none;
       border-radius: 12px;
-      color: #fff;
-      font-size: 15px;
-      font-weight: 600;
+      color: white;
+      font-size: 14px;
+      font-weight: 500;
       cursor: pointer;
       transition: all 0.2s;
     `;
     submitBtn.onmouseover = () => submitBtn.style.transform = 'scale(1.02)';
     submitBtn.onmouseout = () => submitBtn.style.transform = 'scale(1)';
-    submitBtn.onclick = handleSubmit;
+    submitBtn.onclick = generateAnswer;
     
     const clearBtn = document.createElement('button');
     clearBtn.textContent = 'Clear';
-    clearBtn.title = 'Clear question and answer';
     clearBtn.style.cssText = `
-      padding: 12px 20px;
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.2);
+      padding: 12px 16px;
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.4);
       border-radius: 12px;
-      color: #fff;
-      font-size: 15px;
-      font-weight: 600;
+      color: white;
+      font-size: 14px;
       cursor: pointer;
-      transition: all 0.2s;
     `;
-    clearBtn.onmouseover = () => clearBtn.style.background = 'rgba(255,255,255,0.2)';
-    clearBtn.onmouseout = () => clearBtn.style.background = 'rgba(255,255,255,0.1)';
     clearBtn.onclick = () => {
       textareaEl.value = '';
-      answerEl.textContent = 'Your AI-generated answer will appear here...';
-      statusEl.textContent = '';
+      answerEl.textContent = 'Answer will appear here...';
+      resumeText = null;
+      resumeStatusEl.textContent = '';
+      statusEl.textContent = 'Ready';
+      statusEl.style.color = '#9ca3af';
     };
     
     // Audio capture button
@@ -528,158 +390,57 @@
     footer.appendChild(clearBtn);
     overlay.appendChild(footer);
     
-    // Make overlay draggable via header
-    let isDraggingOverlay = false;
-    let dragOffsetOverlay = { x: 0, y: 0 };
-    
-    header.addEventListener('mousedown', (e) => {
-      if (e.target.tagName === 'BUTTON') return;
-      isDraggingOverlay = true;
-      // Remove transform when dragging starts
-      overlay.style.transform = 'none';
-      const rect = overlay.getBoundingClientRect();
-      dragOffsetOverlay = {
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top
-      };
-      header.style.cursor = 'grabbing';
-      e.preventDefault();
-    });
-    
-    document.addEventListener('mousemove', (e) => {
-      if (!isDraggingOverlay) return;
-      
-      const rect = overlay.getBoundingClientRect();
-      let newX = e.clientX - dragOffsetOverlay.x;
-      let newY = e.clientY - dragOffsetOverlay.y;
-      
-      // Constrain to viewport bounds
-      const minX = 0;
-      const maxX = window.innerWidth - rect.width;
-      const minY = 0;
-      const maxY = window.innerHeight - rect.height;
-      
-      newX = Math.max(minX, Math.min(newX, maxX));
-      newY = Math.max(minY, Math.min(newY, maxY));
-      
-      overlay.style.left = newX + 'px';
-      overlay.style.top = newY + 'px';
-    });
-    
-    document.addEventListener('mouseup', () => {
-      isDraggingOverlay = false;
-      header.style.cursor = 'grab';
-    });
-    
     document.body.appendChild(overlay);
-    textareaEl.focus();
   }
   
-  // Minimized floating ball
-  function createMinimizedBall(position = null) {
+  function minimizeOverlay(e) {
+    if (!overlay) return;
+    
+    // Get click position relative to overlay
+    const rect = overlay.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    
+    // Create small ball at click position
     const ball = document.createElement('div');
-    ball.id = 'interview-assistant-ball';
-    
-    // Default position (bottom-right) or use saved position
-    const ballSize = 56;
-    const defaultX = window.innerWidth - ballSize - 20;
-    const defaultY = window.innerHeight - ballSize - 20;
-    
-    // Position is the center of where minimize button was
-    let startX, startY;
-    if (position) {
-      // Center the ball at the click position
-      startX = position.x - (ballSize / 2);
-      startY = position.y - (ballSize / 2);
-    } else {
-      startX = defaultX;
-      startY = defaultY;
-    }
-    
-    // Constrain to viewport
-    startX = Math.max(0, Math.min(startX, window.innerWidth - ballSize));
-    startY = Math.max(0, Math.min(startY, window.innerHeight - ballSize));
-    
     ball.style.cssText = `
       position: fixed;
-      width: ${ballSize}px;
-      height: ${ballSize}px;
-      background: linear-gradient(135deg, rgba(102,126,234,0.9), rgba(118,75,162,0.9));
+      left: ${rect.left + clickX - 25}px;
+      top: ${rect.top + 10}px;
+      width: 50px;
+      height: 50px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       border-radius: 50%;
-      border: 3px solid #4ade80;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.5);
+      outline: 2px solid rgba(52, 211, 153, 0.8);
+      outline-offset: 2px;
+      z-index: 2147483647;
+      cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      cursor: pointer;
-      z-index: 2147483646;
-      box-shadow: 0 4px 20px rgba(102,126,234,0.4), 0 0 0 2px rgba(74,222,128,0.3);
       font-size: 24px;
-      transition: transform 0.2s, box-shadow 0.2s;
-      user-select: none;
-      left: ${startX}px;
-      top: ${startY}px;
+      transition: transform 0.2s;
     `;
-    ball.innerHTML = '🎯';
-    ball.title = 'Open Interview Assistant';
+    ball.textContent = '💼';
+    ball.title = 'Click to restore Interview Assistant';
     
-    ball.onmouseover = () => {
-      ball.style.transform = 'scale(1.1)';
-      ball.style.boxShadow = '0 6px 25px rgba(102,126,234,0.6)';
-    };
-    ball.onmouseout = () => {
-      ball.style.transform = 'scale(1)';
-      ball.style.boxShadow = '0 4px 20px rgba(102,126,234,0.4)';
+    ball.onclick = () => {
+      ball.remove();
+      createOverlay();
     };
     
-    // Drag functionality with viewport constraints
-    let isDraggingBall = false;
-    let dragStartPos = { x: 0, y: 0 };
-    let ballStartPos = { x: 0, y: 0 };
+    ball.onmouseover = () => ball.style.transform = 'scale(1.1)';
+    ball.onmouseout = () => ball.style.transform = 'scale(1)';
     
-    ball.addEventListener('mousedown', (e) => {
-      isDraggingBall = true;
-      dragStartPos = { x: e.clientX, y: e.clientY };
-      ballStartPos = { x: ball.offsetLeft, y: ball.offsetTop };
-      e.preventDefault();
-    });
-    
-    document.addEventListener('mousemove', (e) => {
-      if (!isDraggingBall) return;
-      
-      const dx = e.clientX - dragStartPos.x;
-      const dy = e.clientY - dragStartPos.y;
-      
-      let newX = ballStartPos.x + dx;
-      let newY = ballStartPos.y + dy;
-      
-      // Constrain to viewport bounds
-      newX = Math.max(0, Math.min(newX, window.innerWidth - ballSize));
-      newY = Math.max(0, Math.min(newY, window.innerHeight - ballSize));
-      
-      ball.style.left = newX + 'px';
-      ball.style.top = newY + 'px';
-    });
-    
-    document.addEventListener('mouseup', (e) => {
-      if (!isDraggingBall) return;
-      isDraggingBall = false;
-      
-      const dx = Math.abs(e.clientX - dragStartPos.x);
-      const dy = Math.abs(e.clientY - dragStartPos.y);
-      
-      // If it was a click (not a drag), restore the overlay
-      if (dx < 3 && dy < 3) {
-        ball.remove();
-        createOverlay();
-      }
-    });
-    
+    // Remove overlay, add ball
+    overlay.remove();
+    overlay = null;
     document.body.appendChild(ball);
   }
   
-  // Handle form submission
-  async function handleSubmit() {
+  async function generateAnswer() {
     const question = textareaEl.value.trim();
+    
     if (!question) {
       statusEl.textContent = 'Please enter a question';
       statusEl.style.color = '#ef4444';
@@ -696,7 +457,7 @@
       const result = await chrome.runtime.sendMessage({
         action: 'generateAnswer',
         question: question,
-        resumeContext: resumeText || null
+        resumeContext: resumeText
       });
       
       if (result.success) {
@@ -716,89 +477,222 @@
     }
   }
   
-// Audio capture state
-let isCapturing = false;
-
-// Toggle audio capture
-async function toggleAudioCapture() {
-  const audioBtn = document.getElementById('ia-audio-btn');
+  // Audio capture state
+  let isCapturing = false;
+  let mediaStream = null;
+  let mediaRecorder = null;
+  let audioChunks = [];
   
-  if (isCapturing) {
-    // Stop capturing and transcribe
-    statusEl.textContent = 'Stopping capture...';
-    statusEl.style.color = '#fbbf24';
+  // Toggle audio capture using getDisplayMedia
+  async function toggleAudioCapture() {
+    const audioBtn = document.getElementById('ia-audio-btn');
     
-    const result = await chrome.runtime.sendMessage({
-      action: 'stopAudioCapture'
-    });
-    
-    audioBtn.innerHTML = '🎤';
-    audioBtn.title = 'Listen to tab audio (Teams/Meet)';
-    audioBtn.style.background = 'rgba(52, 211, 153, 0.2)';
-    audioBtn.style.borderColor = 'rgba(52, 211, 153, 0.4)';
-    isCapturing = false;
-    
-    if (result.success && result.audioBase64) {
-      // Transcribe
-      statusEl.textContent = 'Transcribing audio...';
+    if (isCapturing) {
+      // Stop capturing and transcribe
+      await stopAndTranscribe();
+      audioBtn.innerHTML = '🎤';
+      audioBtn.title = 'Listen to tab audio (Teams/Meet)';
+      audioBtn.style.background = 'rgba(52, 211, 153, 0.2)';
+      audioBtn.style.borderColor = 'rgba(52, 211, 153, 0.4)';
+      isCapturing = false;
+    } else {
+      // Start capturing
+      const started = await startDisplayMediaCapture();
+      if (started) {
+        audioBtn.innerHTML = '⏹️';
+        audioBtn.title = 'Stop and transcribe';
+        audioBtn.style.background = 'rgba(239, 68, 68, 0.3)';
+        audioBtn.style.borderColor = 'rgba(239, 68, 68, 0.6)';
+        isCapturing = true;
+      }
+    }
+  }
+  
+  // Start capture using getDisplayMedia (user selects tab with audio)
+  async function startDisplayMediaCapture() {
+    try {
+      statusEl.textContent = 'Select a tab to share audio...';
       statusEl.style.color = '#fbbf24';
       
-      // Get Groq API key
-      const settings = await chrome.storage.local.get(['groqApiKey']);
+      // Prompt user to select a tab/window with audio
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,  // Required for tab selection
+        audio: true    // Request audio
+      });
       
-      if (!settings.groqApiKey) {
-        statusEl.textContent = 'Add Groq API key in Settings for transcription';
+      // Check if we got audio
+      const audioTracks = stream.getAudioTracks();
+      if (audioTracks.length === 0) {
+        statusEl.textContent = 'No audio. Make sure to share a tab WITH audio.';
         statusEl.style.color = '#ef4444';
-        return;
+        stream.getTracks().forEach(t => t.stop());
+        return false;
       }
       
-      const transcribeResult = await chrome.runtime.sendMessage({
+      mediaStream = stream;
+      audioChunks = [];
+      
+      // Find best supported MIME type
+      const mimeTypes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/mp4'
+      ];
+      
+      let selectedMime = '';
+      for (const mime of mimeTypes) {
+        if (MediaRecorder.isTypeSupported(mime)) {
+          selectedMime = mime;
+          break;
+        }
+      }
+      
+      if (!selectedMime) {
+        statusEl.textContent = 'Browser does not support audio recording';
+        statusEl.style.color = '#ef4444';
+        stream.getTracks().forEach(t => t.stop());
+        return false;
+      }
+      
+      // Create MediaRecorder with only audio tracks
+      const audioOnlyStream = new MediaStream(audioTracks);
+      
+      try {
+        mediaRecorder = new MediaRecorder(audioOnlyStream, {
+          mimeType: selectedMime
+        });
+      } catch (e) {
+        // Try without specifying mimeType
+        mediaRecorder = new MediaRecorder(audioOnlyStream);
+      }
+      
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunks.push(event.data);
+        }
+      };
+      
+      mediaRecorder.onerror = (event) => {
+        console.error('MediaRecorder error:', event);
+        statusEl.textContent = 'Recording error';
+        statusEl.style.color = '#ef4444';
+      };
+      
+      // Start recording
+      mediaRecorder.start(1000);
+      
+      statusEl.textContent = '🎤 Listening... Click ⏹️ to stop';
+      statusEl.style.color = '#4ade80';
+      
+      // Handle if user stops sharing
+      stream.getVideoTracks()[0].onended = () => {
+        if (isCapturing) {
+          stopAndTranscribe();
+        }
+      };
+      
+      return true;
+    } catch (err) {
+      console.error('Audio capture error:', err);
+      if (err.name === 'NotAllowedError') {
+        statusEl.textContent = 'Cancelled - no tab selected';
+      } else {
+        statusEl.textContent = 'Error: ' + err.message;
+      }
+      statusEl.style.color = '#ef4444';
+      return false;
+    }
+  }
+  
+  // Stop recording and transcribe
+  async function stopAndTranscribe() {
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+      return;
+    }
+    
+    statusEl.textContent = 'Processing audio...';
+    statusEl.style.color = '#fbbf24';
+    
+    // Stop recording
+    mediaRecorder.stop();
+    
+    // Wait for data
+    await new Promise(resolve => {
+      mediaRecorder.onstop = resolve;
+    });
+    
+    // Stop all tracks
+    if (mediaStream) {
+      mediaStream.getTracks().forEach(t => t.stop());
+    }
+    
+    if (audioChunks.length === 0) {
+      statusEl.textContent = 'No audio recorded';
+      statusEl.style.color = '#ef4444';
+      return;
+    }
+    
+    // Create blob
+    const mimeType = mediaRecorder.mimeType || 'audio/webm';
+    const audioBlob = new Blob(audioChunks, { type: mimeType });
+    
+    // Convert to base64
+    const reader = new FileReader();
+    const audioBase64 = await new Promise((resolve, reject) => {
+      reader.onloadend = () => {
+        const base64 = reader.result.split(',')[1];
+        resolve(base64);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(audioBlob);
+    });
+    
+    // Get Groq API key
+    const settings = await chrome.storage.local.get(['groqApiKey']);
+    
+    if (!settings.groqApiKey) {
+      statusEl.textContent = 'Add Groq API key in Settings';
+      statusEl.style.color = '#ef4444';
+      return;
+    }
+    
+    statusEl.textContent = 'Transcribing...';
+    
+    // Call backend for transcription
+    try {
+      const result = await chrome.runtime.sendMessage({
         action: 'transcribeAudio',
-        audioBase64: result.audioBase64,
+        audioBase64: audioBase64,
         groqApiKey: settings.groqApiKey,
         language: 'en'
       });
       
-      if (transcribeResult.success && transcribeResult.text) {
+      if (result.success && result.text) {
+        // Append to question field
         const currentText = textareaEl.value.trim();
-        textareaEl.value = currentText ? currentText + ' ' + transcribeResult.text : transcribeResult.text;
+        if (currentText) {
+          textareaEl.value = currentText + ' ' + result.text;
+        } else {
+          textareaEl.value = result.text;
+        }
         statusEl.textContent = '✓ Transcribed';
         statusEl.style.color = '#4ade80';
       } else {
-        statusEl.textContent = transcribeResult.error || 'Transcription failed';
+        statusEl.textContent = result.error || 'Transcription failed';
         statusEl.style.color = '#ef4444';
       }
-    } else if (!result.success) {
-      statusEl.textContent = result.error || 'Stop capture failed';
-      statusEl.style.color = '#ef4444';
-    } else {
-      statusEl.textContent = 'No audio captured';
-      statusEl.style.color = '#fbbf24';
-    }
-  } else {
-    // Start capturing
-    statusEl.textContent = 'Starting audio capture...';
-    statusEl.style.color = '#fbbf24';
-    
-    const result = await chrome.runtime.sendMessage({
-      action: 'startAudioCapture'
-    });
-    
-    if (result.success) {
-      audioBtn.innerHTML = '⏹️';
-      audioBtn.title = 'Stop and transcribe';
-      audioBtn.style.background = 'rgba(239, 68, 68, 0.3)';
-      audioBtn.style.borderColor = 'rgba(239, 68, 68, 0.6)';
-      isCapturing = true;
-      statusEl.textContent = '🎤 Listening... Click ⏹️ to transcribe';
-      statusEl.style.color = '#4ade80';
-    } else {
-      statusEl.textContent = result.error || 'Failed to start capture';
+    } catch (err) {
+      statusEl.textContent = 'Error: ' + err.message;
       statusEl.style.color = '#ef4444';
     }
+    
+    // Reset
+    audioChunks = [];
+    mediaRecorder = null;
+    mediaStream = null;
   }
-}
-
-// Initialize
+  
+  // Initialize
   checkSubscription();
 })();
