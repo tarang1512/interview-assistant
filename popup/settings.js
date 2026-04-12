@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Default models for each provider
   const defaultModels = {
-    openrouter: 'arcee-ai/trinity-mini:free',
+    openrouter: 'google/gemma-4-26b-a4b-it:free',
     anthropic: 'claude-3-5-haiku-20241022',
     openai: 'gpt-4o-mini',
     ollama: 'ministral-3:3b',

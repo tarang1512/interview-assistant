@@ -78,7 +78,7 @@ async function transcribeAudio(audioBase64, groqApiKey, language = 'en') {
 async function testApiKey(provider, apiKey, model, ollamaEndpoint, ollamaModel, customEndpoint, customModel) {
   try {
     if (provider === 'openrouter') {
-      const modelToTest = model || 'arcee-ai/trinity-mini:free';
+      const modelToTest = model || 'google/gemma-4-26b-a4b-it:free';
       const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -366,7 +366,7 @@ async function generateAnswer(question, resumeContext = null) {
     return { success: false, error: 'No API key configured. Go to Settings to add your API key.' };
   }
   
-  const model = settings.model || 'arcee-ai/trinity-mini:free';
+  const model = settings.model || 'google/gemma-4-26b-a4b-it:free';
   const systemPrompt = buildSystemPrompt(resumeContext);
   
   try {
@@ -401,7 +401,7 @@ async function generateAnswer(question, resumeContext = null) {
 
 // OpenRouter API call
 async function callOpenRouter(question, apiKey, systemPrompt, model) {
-  const modelToUse = model || 'arcee-ai/trinity-mini:free';
+  const modelToUse = model || 'google/gemma-4-26b-a4b-it:free';
   
   const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
