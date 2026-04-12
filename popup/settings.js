@@ -203,7 +203,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Load model for current provider
     if (provider === 'openrouter') {
-      const savedModel = localStorage.getItem('model_openrouter') || result.model || defaultModels.openrouter;
+      let savedModel = localStorage.getItem('model_openrouter') || result.model || defaultModels.openrouter;
+      // Validate saved model - if invalid (like broken arcee-ai/trinity-mini:free), clear it
+      if (savedModel && savedModel.includes('trinity-mini:free')) {
+        savedModel = defaultModels.openrouter;
+        localStorage.setItem('model_openrouter', savedModel);
+      }
       modelSelect.value = savedModel;
     }
 
