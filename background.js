@@ -424,7 +424,8 @@ async function callOpenRouter(question, apiKey, systemPrompt, model) {
   
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(error.error?.message || `API error: ${response.status}`);
+    console.log('[OpenRouter] Full error:', JSON.stringify(error));
+    throw new Error(error.error?.message || `API error: ${response.status} - ${JSON.stringify(error)}`);
   }
   
   const data = await response.json();
@@ -458,7 +459,8 @@ async function callAnthropic(question, apiKey, systemPrompt) {
   
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(error.error?.message || `API error: ${response.status}`);
+    console.log('[OpenRouter] Full error:', JSON.stringify(error));
+    throw new Error(error.error?.message || `API error: ${response.status} - ${JSON.stringify(error)}`);
   }
   
   const data = await response.json();
@@ -492,7 +494,8 @@ async function callOpenAI(question, apiKey, systemPrompt) {
   
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(error.error?.message || `API error: ${response.status}`);
+    console.log('[OpenRouter] Full error:', JSON.stringify(error));
+    throw new Error(error.error?.message || `API error: ${response.status} - ${JSON.stringify(error)}`);
   }
   
   const data = await response.json();
