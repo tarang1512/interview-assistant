@@ -1,0 +1,11 @@
+# Repository-specific gitleaks policy.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+description = "Generic API key (with allowlist for publishable keys)"
+[rules.allowlist]
+description = "Stripe publishable keys are public by design and are shipped in client code"
+regexes = ['''pk_(live|test)_[0-9A-Za-z]{10,}''']
